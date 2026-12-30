@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Миколаїв: доставка — Щоденник розробника та архів версій</title>
+<style>
+  :root {
+    --bg: #0b1320;
+    --card: #131f33;
+    --border: rgba(255, 255, 255, 0.1);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --gold: #ffd700;
+    --blue: #38bdf8;
+    --green: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 16px/1.6 system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at top, #172a46 0%, var(--bg) 60%);
+    color: var(--text);
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  
+  /* Шапка проєкту */
+  header {
+    text-align: center;
+    padding: 40px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    margin-bottom: 32px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+  .tag {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--blue);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  h1 { margin: 0 0 12px; font-size: clamp(28px, 5vw, 42px); color: var(--gold); }
+  header p { max-width: 640px; margin: 0 auto 24px; color: var(--muted); font-size: 17px; }
+  
+  .hero-btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 10px; font-weight: 700;
+    text-decoration: none; transition: transform 0.12s, opacity 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); opacity: 0.95; }
+  .btn-primary { background: var(--gold); color: #090d16; }
+  .btn-secondary { background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid var(--border); }
+  .btn-green { background: var(--green); color: #052e16; }
+
+  /* Секції */
+  h2 { font-size: 24px; margin: 40px 0 18px; color: #fff; display: flex; align-items: center; gap: 10px; }
+  
+  /* Сітка файлів та версій */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 18px; color: #fff; }
+  .card p { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 8px; }
+
+  /* Щоденник розробника (Devlog) */
+  .timeline { border-left: 2px solid rgba(56, 189, 248, 0.35); padding-left: 22px; margin-left: 8px; }
+  .entry {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .entry::before {
+    content: "";
+    position: absolute;
+    left: -30px;
+    top: 24px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 3px solid var(--bg);
+  }
+  .entry-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .entry-title { font-weight: 700; font-size: 18px; color: var(--gold); }
+  .entry-date { font-size: 13px; color: var(--muted); background: rgba(255,255,255,0.06); padding: 2px 10px; border-radius: 12px; }
+  .entry ul { margin: 8px 0 0; padding-left: 20px; color: var(--text); font-size: 15px; }
+  .entry li { margin-bottom: 4px; }
+
+  /* Інструкція */
+  .notice {
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-top: 24px;
+    font-size: 14px;
+  }
+  code { background: rgba(0,0,0,0.35); padding: 2px 6px; border-radius: 5px; color: #93c5fd; }
+  footer { text-align: center; margin-top: 48px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="tag">Інді-проєкт · OpenStreetMap · WebGL</div>
+    <h1>Миколаїв: доставка</h1>
+    <p>Симулятор кур'єра на реальній карті міста Миколаєва. Повністю офлайн-архітектура на базі даних OpenStreetMap із переходом від 2D до тривимірного світу.</p>
+    <div class="hero-btns">
+      <a href="mykolaiv-delivery-3d-v10.html" class="btn btn-primary">▶ Грати у 3D (v10.0)</a>
+      <a href="mykolaiv-delivery-offline.html" class="btn btn-secondary">🗺️ Грати у 2D (v9.1)</a>
+      <a href="mykolaiv-map.json" download class="btn btn-green">⬇ Завантажити карту (.json)</a>
+    </div>
+  </header>
+
+  <div class="notice">
+    <b>Як запустити гру:</b> Завантажте готовий файл карти <code>mykolaiv-map.json</code> (кнопка вище), відкрийте будь-яку версію гри та вкажіть цей файл. Гра автоматично збереже карту в кеш браузера (IndexedDB), і наступного разу запускатиметься миттєво.
+  </div>
+
+  <h2>📦 Доступні версії та інструменти</h2>
+  <div class="grid">
+    <div class="card">
+      <div>
+        <h3>Версія 10.0 — 3D Edition</h3>
+        <p>Тривимірний рушій на чистому WebGL без зовнішніх бібліотек. Реальна поверховість будинків із OSM, текстури фасадів, 3D-навігатор, фізика води та велика карта міста (клавіша M).</p>
+      </div>
+      <div class="card-actions">
+        <a href="mykolaiv-delivery-3d-v10.html" class="btn btn-primary btn-sm">▶ Запустити</a>
+        <a href="mykolaiv-delivery-3d-v10.html" download class="btn btn-secondary btn-sm">⬇ HTML</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div>
+        <h3>Версія 9.1 — 2D Offline+</h3>
+        <p>Модульна 2D-версія з локальним кешуванням карти в IndexedDB, виходом з авто (F), оглядом будівель та закладів Миколаєва (E) і круглою мінікартою.</p>
+      </div>
+      <div class="card-actions">
+        <a href="mykolaiv-delivery-offline.html" class="btn btn-primary btn-sm">▶ Запустити</a>
+        <a href="mykolaiv-delivery-offline.html" download class="btn btn-secondary btn-sm">⬇ HTML</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div>
+        <h3>Генератор карти (Python)</h3>
+        <p>Скрипт <code>prepare_mykolaiv_map.py</code> для створення власної карти будь-якого радіусу (500–3000 м) з офіційного витягу Geofabrik без залежності від Overpass API.</p>
+      </div>
+      <div class="card-actions">
+        <a href="prepare_mykolaiv_map.py" download class="btn btn-secondary btn-sm">⬇ prepare_mykolaiv_map.py</a>
+        <a href="mykolaiv-map.json" download class="btn btn-green btn-sm">⬇ mykolaiv-map.json</a>
+      </div>
+    </div>
+  </div>
+
+  <h2>📓 Щоденник розробника (Devlog)</h2>
+  <div class="timeline">
+    
+    <div class="entry">
+      <div class="entry-header">
+        <span class="entry-title">v10.0 — Перехід у 3D, фізика води та карта міста (M)</span>
+        <span class="entry-date">30 грудня 2026</span>
+      </div>
+      <p>Гру перенесено у тривимірний простір на власному WebGL-рушії в одному HTML-файлі:</p>
+      <ul>
+        <li>Будівлі Миколаєва отримали реальну висоту на основі тегу <code>building:levels</code> та процедурні фасади з вікнами.</li>
+        <li>Додано 3D-стрілку навігатора над транспортом та екранний маркер відстані до точки замовлення.</li>
+        <li>Реалізовано повноекранну карту міста у стилі OpenStreetMap на клавішу <b>M</b> із масштабуванням.</li>
+        <li>Додано річки Південний Буг та Інгул, озеленення парків і фізику води (авто в'язне, а пішохід може плисти).</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-header">
+        <span class="entry-title">v9.1 — Модульна архітектура та кеш IndexedDB</span>
+        <span class="entry-date">30 грудня 2026</span>
+      </div>
+      <p>Оновлено 2D-рушій та генератор геоданих:</p>
+      <ul>
+        <li>Карта зберігається в IndexedDB браузера після першого вибору файлу.</li>
+        <li>Додано витяг закладів (кафе, магазини, аптеки) з OSM для реалістичних замовлень та огляду будівель по клавіші <b>E</b>.</li>
+        <li>Оптимізовано рендеринг лише видимих об'єктів у кадрі.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <div class="entry-header">
+        <span class="entry-title">v9.0 — Offline Edition (відмова від Overpass API)</span>
+        <span class="entry-date">30 грудня 2026</span>
+      </div>
+      <p>Створено повністю автономну архітектуру: замість нестабільних публічних серверів Overpass гра використовує локальний JSON-файл, згенерований Python-скриптом із офіційної бази Geofabrik.</p>
+    </div>
+
+    <div class="notice">
+    <b>Можна також завантажити старі версії гри:</b>
+    </div>
+
+    <div class="notice">
+    <b>Частина гри була сторена із допомогою AI + з поправками від локального розробника</b>
+    </div>
+
+  </div>
+
+  <footer>
+    Дані карти: © OpenStreetMap contributors (ODbL 1.0) · Проєкт «Миколаїв: доставка»
+  </footer>
+</div>
+
+</body>
+</html>
