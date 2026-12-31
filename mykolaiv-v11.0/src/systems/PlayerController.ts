@@ -29,8 +29,9 @@ export class PlayerController {
   private readonly car=new THREE.Group();
   private readonly person=new THREE.Group();
   private readonly keys=new Set<string>();
+  private readonly collisionGrid=new Map<string,BuildingBounds[]>();
+  private readonly activePositionValue=new THREE.Vector3();
   private city:CityData|null=null;
-  private buildings:BuildingBounds[]=[];
   private carX=0;private carZ=0;private carAngle=0;private carSpeed=0;
   private personX=0;private personZ=0;private personAngle=0;
   private inCar=true;
@@ -64,11 +65,17 @@ export class PlayerController {
 
   setCity(city:CityData){
     this.city=city;
-    this.buildings=city.buildings.filter(b=>b.points.length>=3).map(b=>{
+    this.collisionGrid.clear();
+    for(const building of city.buildings){
+      if(building.points.length<3)continue;
       let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-      for(const p of b.points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
-      return {points:b.points,minX,maxX,minY,maxY};
-    });
+      for(const p of building.points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);}
+      const bounds:BuildingBounds={points:building.points,minX,maxX,minY,maxY};
+      for(let x=Math.floor(bounds.minX/100);x<=Math.floor(bounds.maxX/100);x++)for(let y=Math.floor(bounds.minY/100);y<=Math.floor(bounds.maxY/100);y++){
+        const key=`${x},${y}`,cell=this.collisionGrid.get(key)??[];
+        cell.push(bounds);this.collisionGrid.set(key,cell);
+      }
+    }
     const spawn=nearestRoadPoint(city,0,0);
     this.carX=spawn.x;this.carZ=spawn.y;this.carAngle=spawn.angle;this.carSpeed=0;
     this.personX=spawn.x-Math.sin(spawn.angle)*2.5;
@@ -79,7 +86,7 @@ export class PlayerController {
   setKey(code:string,pressed:boolean){if(pressed)this.keys.add(code);else this.keys.delete(code);}
   clearKeys(){this.keys.clear();}
   get isInCar(){return this.inCar;}
-  get activePosition(){return new THREE.Vector3(this.inCar?this.carX:this.personX,0,this.inCar?this.carZ:this.personZ);}
+  get activePosition(){return this.activePositionValue.set(this.inCar?this.carX:this.personX,0,this.inCar?this.carZ:this.personZ);}
   get activeHeading(){return this.inCar?this.carAngle:this.personAngle;}
 
   toggleVehicle():boolean {
@@ -146,7 +153,11 @@ export class PlayerController {
     const samples=vehicle
       ? [[0,0],[1.7,.72],[1.7,-.72],[-1.7,.72],[-1.7,-.72]]
       : [[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]];
-    for(const building of this.buildings){
+    const candidates=new Set<BuildingBounds>();
+    for(let cellX=Math.floor((x-4)/100);cellX<=Math.floor((x+4)/100);cellX++)
+      for(let cellY=Math.floor((z-4)/100);cellY<=Math.floor((z+4)/100);cellY++)
+        for(const building of this.collisionGrid.get(`${cellX},${cellY}`)??[])candidates.add(building);
+    for(const building of candidates){
       if(x<building.minX-3||x>building.maxX+3||z<building.minY-3||z>building.maxY+3)continue;
       for(const [forward,lateral] of samples){
         const px=x+Math.cos(angle)*forward-Math.sin(angle)*lateral;

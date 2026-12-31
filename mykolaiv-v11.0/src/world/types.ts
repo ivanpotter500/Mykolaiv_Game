@@ -7,4 +7,5 @@ export type RoadData = { id:string; points:Point2[]; width:number; highway:strin
 export type WaterData = { id:string; points:Point2[]; linear:boolean; name:string };
 export type LandData = { id:string; points:Point2[]; kind:string };
 export type TreeData = { point:Point2; kind:string };
-export type CityData = { origin:{lat:number;lon:number}; buildings:BuildingData[]; roads:RoadData[]; water:WaterData[]; trees:Point2[]; land:LandData[] };
+export type CrossingData = { point:Point2; direction:Point2; width:number };
+export type CityData = { origin:{lat:number;lon:number}; buildings:BuildingData[]; roads:RoadData[]; water:WaterData[]; trees:Point2[]; crossings:CrossingData[]; land:LandData[] };

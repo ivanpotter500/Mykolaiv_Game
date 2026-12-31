@@ -9,16 +9,27 @@ function facadeTexture():THREE.CanvasTexture {
 }
 const facadeMap=facadeTexture();
 const baseFacade=new THREE.MeshStandardMaterial({map:facadeMap,roughness:.86});
+const roadSurfaces:Record<string,THREE.MeshStandardMaterial>={};
 export const materials={
   building:baseFacade,roof:new THREE.MeshStandardMaterial({color:'#77736b',roughness:.92}),
   road:new THREE.MeshStandardMaterial({color:'#343a3e',roughness:.96}),
   roadEdgeLine:new THREE.MeshStandardMaterial({color:'#d7d2c7',roughness:.9}),roadMark:new THREE.MeshStandardMaterial({color:'#e6dfc9',roughness:.85}),
+  crosswalk:new THREE.MeshStandardMaterial({color:'#f0eadc',roughness:.9}),
   bridge:new THREE.MeshStandardMaterial({color:'#565c60',roughness:.9}),
   sidewalk:new THREE.MeshStandardMaterial({color:'#aaa69c',roughness:1}),
   water:new THREE.MeshPhysicalMaterial({color:'#267f9e',roughness:.2,metalness:.04,transparent:true,opacity:.94,clearcoat:.8,clearcoatRoughness:.16}),
   grass:new THREE.MeshStandardMaterial({color:'#637c4d',roughness:1}),wood:new THREE.MeshStandardMaterial({color:'#315a39',roughness:1}),
   treeTrunk:new THREE.MeshStandardMaterial({color:'#594332',roughness:1}),treeLeaf:new THREE.MeshStandardMaterial({color:'#3e7044',roughness:1}),
   window:new THREE.MeshPhysicalMaterial({color:'#9ab9c5',roughness:.22,metalness:.15,clearcoat:.9}),
-  roadFor:(surface:string)=>new THREE.MeshStandardMaterial({color:surface==='concrete'?'#777875':surface==='paving_stones'?'#6f706d':'#343a3e',roughness:.94}),
-  facadeFor:(kind:string,id:string)=>{const m=baseFacade.clone();const color=palette[seeded(id)%palette.length];m.color.set(color);if(kind==='industrial')m.color.set('#92938d');if(kind==='retail'||kind==='commercial')m.color.set('#c6b8a0');return m;}
+  batchedFacade:new THREE.MeshStandardMaterial({map:facadeMap,roughness:.86,vertexColors:true}),
+  roadFor:(surface:string)=>{
+    const key=surface==='concrete'?'concrete':surface==='paving_stones'?'paving_stones':'asphalt';
+    return roadSurfaces[key]??=(new THREE.MeshStandardMaterial({color:key==='concrete'?'#777875':key==='paving_stones'?'#6f706d':'#343a3e',roughness:.94}));
+  },
+  facadeColorFor:(kind:string,id:string)=>{
+    const color=new THREE.Color(palette[seeded(id)%palette.length]);
+    if(kind==='industrial')color.set('#92938d');
+    if(kind==='retail'||kind==='commercial')color.set('#c6b8a0');
+    return color;
+  }
 };

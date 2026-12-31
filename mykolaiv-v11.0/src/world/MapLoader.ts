@@ -36,5 +36,30 @@ export function parseCityMap(raw: unknown): CityData {
       land.push({id,points:points.slice(0,-1),kind});
     }
   }
-  return {origin,buildings,roads,water,trees,land};
+  const junctions=new Map<string,{point:Point2;roads:Map<string,{direction:Point2;width:number}>}>();
+  for(const road of roads){
+    for(let i=0;i<road.points.length;i++){
+      const point=road.points[i],before=road.points[Math.max(0,i-1)],after=road.points[Math.min(road.points.length-1,i+1)];
+      const dx=after.x-before.x,dy=after.y-before.y,len=Math.hypot(dx,dy);
+      if(len<.1)continue;
+      const key=`${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+      let junction=junctions.get(key);
+      if(!junction){junction={point,roads:new Map()};junctions.set(key,junction);}
+      junction.roads.set(road.id,{direction:{x:dx/len,y:dy/len},width:road.width});
+    }
+  }
+  const crossings:CityData['crossings']=[];
+  for(const junction of junctions.values()){
+    const connected=[...junction.roads.values()];
+    let best:{road:{direction:Point2;width:number};score:number}|null=null;
+    for(let i=0;i<connected.length;i++)for(let j=i+1;j<connected.length;j++){
+      const a=connected[i],b=connected[j];
+      const crossingAngle=Math.abs(a.direction.x*b.direction.y-a.direction.y*b.direction.x);
+      if(crossingAngle<.3)continue;
+      const main=a.width>=b.width?a:b,score=main.width*crossingAngle;
+      if(!best||score>best.score)best={road:main,score};
+    }
+    if(best&&best.road.width>=6.5)crossings.push({point:junction.point,direction:best.road.direction,width:best.road.width});
+  }
+  return {origin,buildings,roads,water,trees,crossings,land};
 }

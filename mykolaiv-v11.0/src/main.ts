@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GameRenderer} from './core/Renderer';
 import {Environment} from './world/Environment';
 import {CityBuilder} from './world/CityBuilder';
+import {TrafficSystem} from './systems/TrafficSystem';
 import {parseCityMap} from './world/MapLoader';
 import {PlayerController} from './systems/PlayerController';
 import type {CityData} from './world/types';
@@ -13,20 +14,25 @@ const status=document.querySelector<HTMLParagraphElement>('#status')!;
 const loading=document.querySelector<HTMLElement>('#loading')!;
 const hud=document.querySelector<HTMLElement>('#hud')!;
 const stats=document.querySelector<HTMLElement>('#stats')!;
+const fpsStat=document.querySelector<HTMLElement>('#fps-stat')!;
 const playToggle=document.querySelector<HTMLButtonElement>('#play-toggle')!;
 const vehicleToggle=document.querySelector<HTMLButtonElement>('#vehicle-toggle')!;
+const timeToggle=document.querySelector<HTMLButtonElement>('#time-toggle')!;
+const seasonToggle=document.querySelector<HTMLButtonElement>('#season-toggle')!;
 const gameMessage=document.querySelector<HTMLElement>('#game-message')!;
 const renderer=new GameRenderer(canvas);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,16000);camera.position.set(260,260,320);
 const controls=new OrbitControls(camera,canvas);controls.target.set(0,0,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;
-new Environment(scene);
+const groundMaterial=new THREE.MeshStandardMaterial({color:'#71805d',roughness:1});
+const environment=new Environment(scene,groundMaterial);
 const cityBuilder=new CityBuilder();scene.add(cityBuilder.group);
 const player=new PlayerController(scene);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:'#71805d',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.receiveShadow=true;scene.add(ground);
+const traffic=new TrafficSystem(scene);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.receiveShadow=true;scene.add(ground);
 // The debug grid is intentionally omitted from the normal city view.
 let playing=false;
-function showCity(data:CityData){cityBuilder.build(data);player.setCity(data);loading.hidden=true;hud.hidden=false;stats.textContent=`Three.js · ${data.buildings.length} будівель · ${data.roads.length} доріг · ${data.water.length} водойм · ${data.trees.length} дерев · ${data.land.length} зелених ділянок`;controls.target.set(0,0,0);camera.position.set(260,260,320);}
+function showCity(data:CityData){cityBuilder.build(data);player.setCity(data);traffic.setCity(data);loading.hidden=true;hud.hidden=false;stats.textContent=`${data.buildings.length} будівель · ${data.roads.length} доріг · ${traffic.vehicleCount} авто · ${traffic.pedestrianCount} людей`;controls.target.set(0,0,0);camera.position.set(260,260,320);}
 async function readFile(file:File){try{status.textContent='Читаю локальну карту…';const parsed=parseCityMap(JSON.parse(await file.text()));showCity(parsed);}catch(e){status.textContent=`Помилка карти: ${e instanceof Error?e.message:String(e)}`;}}
 document.querySelector<HTMLInputElement>('#map-file')!.addEventListener('change',e=>{const file=(e.target as HTMLInputElement).files?.[0];if(file)void readFile(file);});
 document.querySelector<HTMLButtonElement>('#demo')!.addEventListener('click',()=>{
@@ -52,6 +58,8 @@ function toggleVehicle(){
 }
 vehicleToggle.addEventListener('click',toggleVehicle);
 document.querySelector<HTMLButtonElement>('#recover')!.addEventListener('click',()=>player.recoverToRoad());
+timeToggle.addEventListener('click',()=>{environment.toggleTime(scene);timeToggle.textContent=`Час: ${environment.timeName}`;});
+seasonToggle.addEventListener('click',()=>{environment.nextSeason();seasonToggle.textContent=`Пора року: ${environment.seasonName}`;});
 window.addEventListener('keydown',e=>{
   player.setKey(e.code,true);
   if(playing&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
@@ -64,9 +72,11 @@ window.addEventListener('blur',()=>player.clearKeys());
 document.querySelector<HTMLButtonElement>('#reset-camera')!.addEventListener('click',()=>{camera.position.set(260,260,320);controls.target.set(0,0,0);});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.resize();});
 const clock=new THREE.Clock();
+let frameCount=0,fpsWindowStart=performance.now();
 function frame(){
   requestAnimationFrame(frame);
   const dt=Math.min(clock.getDelta(),.05);
+  traffic.update(dt);
   if(playing){
     player.update(dt);
     const p=player.activePosition,heading=player.activeHeading;
@@ -75,5 +85,14 @@ function frame(){
     camera.lookAt(p.x,p.y+1.1,p.z);
   }else controls.update();
   renderer.render(scene,camera);
+  frameCount++;
+  const now=performance.now(),elapsed=now-fpsWindowStart;
+  if(elapsed>=500){
+    const fps=Math.round(frameCount*1000/elapsed),drawCalls=renderer.renderer.info.render.calls;
+    fpsStat.textContent=`${fps} FPS · ${drawCalls.toLocaleString()} draw calls`;
+    fpsStat.classList.toggle('fps-low',fps<30);
+    fpsStat.classList.toggle('fps-good',fps>=50);
+    frameCount=0;fpsWindowStart=now;
+  }
 }
 frame();

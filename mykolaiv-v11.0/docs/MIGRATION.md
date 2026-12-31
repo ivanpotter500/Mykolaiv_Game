@@ -5,10 +5,10 @@
 | v10.4 | Місце в v11.0 | Статус |
 |---|---|---|
 | `World.load(data)` | `world/MapLoader.ts` | Базове читання OSM JSON перенесено |
-| `GL3D.buildCityMesh` | `world/CityBuilder.ts` | Замінюється геометрією Three.js; поки базова версія |
-| `Env` | `world/Environment.ts` | Початкові небо/сонце/світло |
+| `GL3D.buildCityMesh` | `world/CityBuilder.ts` | Батчинг геометрії OSM, дороги, тротуари та переходи |
+| `Env` | `world/Environment.ts` | Небо, день/ніч і сезонні палітри |
 | Рух гравця / керування авто | `systems/PlayerController.ts` | Пішки й авто; процедурні тимчасові моделі, камера від третьої особи |
-| `Traffic` / `TrafficLegacy` | `systems/traffic/` (наступний етап) | Ще не перенесено |
+| `Traffic` / `TrafficLegacy` | `systems/TrafficSystem.ts` | Інстансовані авто й пішоходи на OSM-вулицях |
 | `Game.step` і керування | `systems/player/` (наступний етап) | Ще не перенесено |
 | `Sound` / радіо | `systems/audio/` (наступний етап) | Ще не перенесено |
 | `BigMap` | `ui/map/` (наступний етап) | Ще не перенесено |
