@@ -24,21 +24,24 @@ export class StreetLightingSystem {
     for(const lamp of city.streetLights??[])this.positions.push({x:lamp.point.x,z:lamp.point.y,y:0,nx:0,nz:0,side:0});
     const occupied=new Set(this.positions.map(lamp=>`${Math.round(lamp.x/18)},${Math.round(lamp.z/18)}`));
     for(const road of city.roads){
-      if(this.positions.length>=650)break;
+      if(this.positions.length>=1200)break;
       if(['motorway','raceway'].includes(road.highway)||road.points.length<2)continue;
-      const spacing=['primary','secondary','tertiary'].includes(road.highway)?72:92;
-      for(let i=1;i<road.points.length&&this.positions.length<650;i++){
+      const spacing=road.highway==='primary'?48:road.highway==='secondary'?56:road.highway==='tertiary'?64:76;
+      for(let i=1;i<road.points.length&&this.positions.length<1200;i++){
         const a=road.points[i-1],b=road.points[i],dx=b.x-a.x,dz=b.y-a.y,length=Math.hypot(dx,dz);
         if(length<20)continue;
         const nx=-dz/length,nz=dx/length;
-        for(let distance=spacing*.5;distance<length&&this.positions.length<650;distance+=spacing){
-          const t=distance/length,side=(this.positions.length%2)?1:-1;
+        for(let distance=spacing*.5;distance<length&&this.positions.length<1200;distance+=spacing){
+          const t=distance/length;
           const offset=road.width/2+3.5;
-          const x=a.x+dx*t+nx*offset*side,z=a.y+dz*t+nz*offset*side;
-          const key=`${Math.round(x/18)},${Math.round(z/18)}`;
-          if(occupied.has(key))continue;
-          const y=road.bridge?(road.bridgeHeight||5.2):Math.max(0,(road.layer||0)*3);
-          occupied.add(key);this.positions.push({x,z,y,nx,nz,side});
+          for(const side of [-1,1]){
+            if(this.positions.length>=1200)break;
+            const x=a.x+dx*t+nx*offset*side,z=a.y+dz*t+nz*offset*side;
+            const key=`${Math.round(x/18)},${Math.round(z/18)}`;
+            if(occupied.has(key))continue;
+            const y=road.bridge?(road.bridgeHeight||5.2):Math.max(0,(road.layer||0)*3);
+            occupied.add(key);this.positions.push({x,z,y,nx,nz,side});
+          }
         }
       }
     }

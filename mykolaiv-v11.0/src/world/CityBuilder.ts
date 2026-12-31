@@ -283,6 +283,7 @@ function crosswalkGeometry(city:CityData):THREE.BufferGeometry|null {
 export class CityBuilder {
   readonly group=new THREE.Group();
   private readonly trafficLampMaterials:THREE.MeshStandardMaterial[]=[];
+  private readonly riverFlowParticles:THREE.Points[]=[];
   updateTrafficLights(time:number){
     const cycle=(time%24)/24*3;
     for(let i=0;i<this.trafficLampMaterials.length;i++){
@@ -290,6 +291,30 @@ export class CityBuilder {
       const active=((Math.floor(cycle)%2===0&&lampIndex===2)||((Math.floor(cycle)%2===1)&&lampIndex===0));
       material.emissive.set(active?(lampIndex===0?'#ff2e20':'#28dd67'):'#000000');
       material.emissiveIntensity=active?1.8:0;
+    }
+  }
+
+  updateRiverFlow(time:number){
+    for(const particles of this.riverFlowParticles){
+      const state=particles.userData as {path:Point2[];width:number;speed:number;offsets:number[];initialDistances:number[];total:number};
+      const positions=particles.geometry.getAttribute('position') as THREE.BufferAttribute;
+      let cumulative:number[]=[],total=0;
+      cumulative.push(0);
+      for(let i=1;i<state.path.length;i++){
+        total+=Math.hypot(state.path[i].x-state.path[i-1].x,state.path[i].y-state.path[i-1].y);
+        cumulative.push(total);
+      }
+      for(let i=0;i<state.initialDistances.length;i++){
+        const distance=(state.initialDistances[i]+time*state.speed)%Math.max(1,state.total);
+        let segment=1;
+        while(segment<cumulative.length-1&&cumulative[segment]<distance)segment++;
+        const a=state.path[segment-1],b=state.path[Math.min(segment,state.path.length-1)];
+        const segmentStart=cumulative[segment-1],segmentLength=Math.max(.001,cumulative[segment]-segmentStart);
+        const t=(distance-segmentStart)/segmentLength;
+        const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;
+        positions.setXYZ(i,a.x+(b.x-a.x)*t+nx*state.offsets[i],.28,a.y+(b.y-a.y)*t+ny*state.offsets[i]);
+      }
+      positions.needsUpdate=true;
     }
   }
 
@@ -398,6 +423,25 @@ export class CityBuilder {
         const bedMesh=new THREE.Mesh(bed,materials.waterBed);bedMesh.name=`river-bed:${water.id}`;bedMesh.receiveShadow=true;
         const surface=new THREE.Mesh(waterSurface(water.points,width*.88,.08),materials.water);
         surface.name=`river-surface:${water.id}`;surface.renderOrder=2;this.group.add(bedMesh,surface);
+        let total=0;
+        for(let i=1;i<water.points.length;i++)total+=Math.hypot(water.points[i].x-water.points[i-1].x,water.points[i].y-water.points[i-1].y);
+        if(total>20){
+          const count=Math.min(240,Math.max(40,Math.floor(total/18)));
+          const positions=new Float32Array(count*3),offsets:number[]=[],initialDistances:number[]=[];
+          for(let i=0;i<count;i++){
+            offsets.push(((i*17)%100/100-.5)*width*.58);
+            initialDistances.push(total*(i/count)+(i%7)*12);
+            positions[i*3]=0;positions[i*3+1]=.28;positions[i*3+2]=0;
+          }
+          const flowGeometry=new THREE.BufferGeometry();
+          flowGeometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+          const flowMaterial=new THREE.PointsMaterial({color:'#d9f4f6',size:5.8,sizeAttenuation:true,transparent:true,opacity:.72,depthWrite:false});
+          const flow=new THREE.Points(flowGeometry,flowMaterial);
+          flow.name=`river-flow:${water.id}`;
+          flow.renderOrder=3;
+          flow.userData={path:water.points,width,speed:water.name.includes('Буг')?38:32,offsets,initialDistances,total};
+          this.riverFlowParticles.push(flow);this.group.add(flow);
+        }
         for(const side of [-1,1]){
           const bankPoints=offsetPath(water.points,side*(width*.44+14));
           const bank=new THREE.Mesh(strip(bankPoints,28,-.11),materials.riverBank);
@@ -472,6 +516,7 @@ export class CityBuilder {
 
   clear(){
     this.trafficLampMaterials.length=0;
+    this.riverFlowParticles.length=0;
     const geometries=new Set<THREE.BufferGeometry>();
     this.group.traverse(object=>{if(object instanceof THREE.Mesh)geometries.add(object.geometry);});
     geometries.forEach(geometry=>geometry.dispose());

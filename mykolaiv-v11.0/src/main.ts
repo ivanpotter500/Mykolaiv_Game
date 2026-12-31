@@ -50,6 +50,8 @@ let playerMarker:L.Marker|null=null;
 let mapOverlays:L.LayerGroup|null=null;
 let mapCameraPosition:THREE.Vector3|null=null;
 let mapCameraTarget:THREE.Vector3|null=null;
+let baselineCity:CityData|null=null;
+let baselineCityPromise:Promise<CityData>|null=null;
 function startAmbient(){
   if(ambientContext)return;
   ambientContext=new AudioContext();
@@ -78,14 +80,14 @@ function showCity(data:CityData){
 }
 async function readFile(file:File){try{status.textContent='Читаю локальну карту…';const parsed=parseCityMap(JSON.parse(await file.text()));showCity(parsed);}catch(e){status.textContent=`Помилка карти: ${e instanceof Error?e.message:String(e)}`;}}
 document.querySelector<HTMLInputElement>('#map-file')!.addEventListener('change',e=>{const file=(e.target as HTMLInputElement).files?.[0];if(file)void readFile(file);});
-document.querySelector<HTMLButtonElement>('#demo')!.addEventListener('click',()=>{
-  // Тестова сцена підтверджує окремі 3D-системи. Реальні дані завантажуються через mykolaiv-map.json.
-  const demo=parseCityMap({meta:{lat:46.975,lon:31.9946},elements:[
+function createDemoCity(){
+  return parseCityMap({meta:{lat:46.975,lon:31.9946},elements:[
     {type:'way',id:1,tags:{highway:'primary',name:'Проспект Центральний'},geometry:[{lat:46.975,lon:31.990},{lat:46.975,lon:31.999}]},
     {type:'way',id:2,tags:{building:'yes','building:levels':'5'},geometry:[{lat:46.9748,lon:31.992},{lat:46.9748,lon:31.993},{lat:46.9753,lon:31.993},{lat:46.9753,lon:31.992},{lat:46.9748,lon:31.992}]},
     {type:'way',id:3,tags:{building:'yes','building:levels':'9'},geometry:[{lat:46.9755,lon:31.995},{lat:46.9755,lon:31.996},{lat:46.9761,lon:31.996},{lat:46.9761,lon:31.995},{lat:46.9755,lon:31.995}]}
-  ]});showCity(demo);
-});
+  ]});
+}
+document.querySelector<HTMLButtonElement>('#demo')!.addEventListener('click',()=>showCity(createDemoCity()));
 function updateVehicleButton(){vehicleToggle.textContent=player.isInCar?'Вийти з авто (F)':'Сісти в авто (F)';}
 function setPlaying(value:boolean){
   playing=value;controls.enabled=!playing;
@@ -119,9 +121,43 @@ document.querySelector<HTMLButtonElement>('#load-game')!.addEventListener('click
     showCity(save.city);player.teleport(save.position.x,save.position.z);toggleMenu(false);gameMessage.textContent='Світ завантажено.';
   }catch{gameMessage.textContent='Пошкоджене збереження.';}
 });
-document.querySelector<HTMLButtonElement>('#new-world')!.addEventListener('click',()=>{
-  if(!confirm('Створити новий тестовий світ? Поточний стан буде залишено лише якщо його раніше збережено.'))return;
-  document.querySelector<HTMLButtonElement>('#demo')!.click();toggleMenu(false);
+async function loadBaselineCity():Promise<CityData>{
+  if(baselineCity)return baselineCity;
+  if(!baselineCityPromise){
+    baselineCityPromise=(async()=>{
+      try{
+        const response=await fetch('./mykolaiv-map.json',{cache:'no-store'});
+        if(!response.ok)throw new Error(`HTTP ${response.status}`);
+        baselineCity=parseCityMap(await response.json());
+        return baselineCity;
+      }catch{
+        baselineCity=createDemoCity();
+        return baselineCity;
+      }
+    })();
+  }
+  return baselineCityPromise;
+}
+document.querySelector<HTMLButtonElement>('#new-world')!.addEventListener('click',async()=>{
+  if(!confirm('Скинути світ до базової мапи Миколаєва та початкової точки гравця?'))return;
+  const base=await loadBaselineCity();
+  setPlaying(false);
+  showCity(base);
+  player.setFirstPerson(false);
+  player.setHeadlights(false);
+  player.clearKeys();
+  environment.setNightMode(false,scene);
+  environment.setSeason(1);
+  environment.setWeather(0);
+  timeToggle.textContent='Час: День';
+  seasonToggle.textContent='Пора року: Літо';
+  weatherToggle.textContent='Погода: Ясно';
+  controls.enabled=true;
+  controls.target.set(0,0,0);
+  camera.position.set(260,260,320);
+  waterStatus='dry';
+  toggleMenu(false);
+  gameMessage.textContent='Світу Миколаєва повернуто початковий стан.';
 });
 
 function toggleMenu(force?:boolean){
@@ -234,6 +270,7 @@ function frame(){
   const dt=Math.min(clock.getDelta(),.05);
   traffic.update(dt);
   cityBuilder.updateTrafficLights(performance.now()/1000);
+  cityBuilder.updateRiverFlow(performance.now()/1000);
   updateWaterTime(performance.now()/1000);
   environment.update(dt,player.activePosition);
   streetLights.update(player.activePosition,environment.timeName==='Ніч',dt);
