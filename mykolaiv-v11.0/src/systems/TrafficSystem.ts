@@ -4,8 +4,8 @@ import type {CityData,Point2,RoadData} from '../world/types';
 type Route={points:Point2[];cumulative:number[];length:number;width:number;highway:string};
 type MovingEntity={route:Route;distance:number;direction:1|-1;speed:number;side:number};
 
-const VEHICLE_COUNT=48;
-const PEDESTRIAN_COUNT=90;
+const VEHICLE_COUNT=120;
+const PEDESTRIAN_COUNT=220;
 
 function makeRoute(road:RoadData):Route|null {
   if(road.points.length<2)return null;
@@ -93,7 +93,10 @@ export class TrafficSystem {
 
   update(dt:number){
     for(let i=0;i<this.vehicles.length;i++){
-      const vehicle=this.vehicles[i];vehicle.distance=(vehicle.distance+vehicle.speed*dt)%vehicle.route.length;
+      const vehicle=this.vehicles[i];
+      vehicle.distance+=vehicle.speed*dt*vehicle.direction;
+      if(vehicle.distance>=vehicle.route.length){vehicle.distance=vehicle.route.length-(vehicle.distance-vehicle.route.length);vehicle.direction=-1;}
+      else if(vehicle.distance<0){vehicle.distance=-vehicle.distance;vehicle.direction=1;}
       const p=sampleRoute(vehicle.route,vehicle),heading=-p.angle;
       this.dummy.position.set(p.x,.72,p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(1,1,1);this.dummy.updateMatrix();
       this.carBodies.setMatrixAt(i,this.dummy.matrix);
@@ -105,7 +108,10 @@ export class TrafficSystem {
       }
     }
     for(let i=0;i<this.pedestrians.length;i++){
-      const person=this.pedestrians[i];person.distance=(person.distance+person.speed*dt)%person.route.length;
+      const person=this.pedestrians[i];
+      person.distance+=person.speed*dt*person.direction;
+      if(person.distance>=person.route.length){person.distance=person.route.length-(person.distance-person.route.length);person.direction=-1;}
+      else if(person.distance<0){person.distance=-person.distance;person.direction=1;}
       const p=sampleRoute(person.route,person),heading=-p.angle;
       this.dummy.position.set(p.x,.64,p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(1,1,1);this.dummy.updateMatrix();
       this.pedestrianBodies.setMatrixAt(i,this.dummy.matrix);

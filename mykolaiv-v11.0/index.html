@@ -24,10 +24,23 @@
         <button id="recover">На дорогу (R)</button>
         <button id="time-toggle">Час: День</button>
         <button id="season-toggle">Пора року: Літо</button>
+        <button id="weather-toggle">Погода: Ясно</button>
+        <button id="menu-toggle">Меню (Esc)</button>
         <span id="control-help">WASD / стрілки · Shift — швидше</span>
         <span id="game-message" aria-live="polite"></span>
       </div>
       <button id="reset-camera">Повернути камеру</button>
+    </aside>
+    <aside id="game-menu" class="panel" hidden>
+      <h2>Меню гри</h2>
+      <button id="save-game">Зберегти світ</button>
+      <button id="load-game">Завантажити світ</button>
+      <button id="new-world">Новий світ</button>
+      <button id="close-menu">Продовжити</button>
+    </aside>
+    <aside id="game-map" class="panel" hidden>
+      <div class="map-header"><strong>Карта міста</strong><button id="close-map">Закрити (M)</button></div>
+      <div id="map-canvas-wrap"><div id="osm-map"></div></div>
     </aside>
   </div>
   <script type="module" src="/src/main.ts"></script>

@@ -10,6 +10,18 @@ function facadeTexture():THREE.CanvasTexture {
 const facadeMap=facadeTexture();
 const baseFacade=new THREE.MeshStandardMaterial({map:facadeMap,roughness:.86});
 const roadSurfaces:Record<string,THREE.MeshStandardMaterial>={};
+const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#278aa5',roughness:.2,metalness:.04,transparent:true,opacity:.72,depthWrite:false,clearcoat:.9,clearcoatRoughness:.12,side:THREE.DoubleSide});
+let waterTime=0;
+type WaterShaderState={uniforms:Record<string,{value:number}>};
+waterMaterial.onBeforeCompile=(shader)=>{
+  shader.uniforms.uWaterTime={value:0};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>\nuniform float uWaterTime;\n#ifndef USE_UV\nattribute vec2 uv;\n#endif\nvarying vec2 vWaterUv;`);
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\nvWaterUv=uv;\nfloat phase=vWaterUv.y*.45-uWaterTime*1.7+sin(vWaterUv.x*6.283+uWaterTime*.35)*.45;\n  float wave=sin(phase)*.28+sin(vWaterUv.y*.92-uWaterTime*2.2+vWaterUv.x*3.0)*.08;\ntransformed.y+=wave;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterUv;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\nfloat caustic=sin(vWaterUv.x*22.0+vWaterUv.y*.04-uWaterTime)*sin(vWaterUv.y*.06+uWaterTime*.7);\ndiffuseColor.rgb*=1.0+caustic*.055;`);
+  (waterMaterial.userData as {waterShader?:WaterShaderState}).waterShader=shader;
+};
+export function updateWaterTime(time:number){waterTime=time;const shader=(waterMaterial.userData as {waterShader?:WaterShaderState}).waterShader;if(shader)shader.uniforms.uWaterTime.value=waterTime;}
 export const materials={
   building:baseFacade,roof:new THREE.MeshStandardMaterial({color:'#77736b',roughness:.92}),
   road:new THREE.MeshStandardMaterial({color:'#343a3e',roughness:.96}),
@@ -17,7 +29,9 @@ export const materials={
   crosswalk:new THREE.MeshStandardMaterial({color:'#f0eadc',roughness:.9}),
   bridge:new THREE.MeshStandardMaterial({color:'#565c60',roughness:.9}),
   sidewalk:new THREE.MeshStandardMaterial({color:'#aaa69c',roughness:1}),
-  water:new THREE.MeshPhysicalMaterial({color:'#267f9e',roughness:.2,metalness:.04,transparent:true,opacity:.94,clearcoat:.8,clearcoatRoughness:.16}),
+  water:waterMaterial,
+  waterBed:new THREE.MeshStandardMaterial({color:'#5b6a54',roughness:.92}),
+  riverBank:new THREE.MeshStandardMaterial({color:'#85775c',roughness:.96}),
   grass:new THREE.MeshStandardMaterial({color:'#637c4d',roughness:1}),wood:new THREE.MeshStandardMaterial({color:'#315a39',roughness:1}),
   treeTrunk:new THREE.MeshStandardMaterial({color:'#594332',roughness:1}),treeLeaf:new THREE.MeshStandardMaterial({color:'#3e7044',roughness:1}),
   window:new THREE.MeshPhysicalMaterial({color:'#9ab9c5',roughness:.22,metalness:.15,clearcoat:.9}),

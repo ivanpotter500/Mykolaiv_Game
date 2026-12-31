@@ -17,6 +17,11 @@ export class Environment {
   private readonly moonDisc:THREE.Mesh;
   private seasonIndex=1;
   private night=false;
+  private weatherIndex=0;
+  private precipitation:THREE.Points|null=null;
+  private readonly weatherNames=['Ясно','Дощ','Сніг'];
+  private weatherPositions:Float32Array|null=null;
+  private readonly clouds:THREE.Mesh[]=[];
 
   constructor(scene:THREE.Scene,private readonly groundMaterial:THREE.MeshStandardMaterial){
     scene.add(this.group,this.hemi,this.sun);
@@ -35,12 +40,65 @@ export class Environment {
     this.group.add(this.sunDisc,this.moonDisc);
     scene.background=new THREE.Color('#9abbd8');
     scene.fog=new THREE.FogExp2('#a9c5d8',.00022);
+    this.createClouds();
+    this.createPrecipitation();
     this.applySeason();
     this.setNight(false,scene);
   }
 
   get timeName(){return this.night?'Ніч':'День';}
   get seasonName(){return seasons[this.seasonIndex].name;}
+  get weatherName(){return this.weatherNames[this.weatherIndex];}
+  setSeason(index:number){this.seasonIndex=((index%seasons.length)+seasons.length)%seasons.length;this.applySeason();}
+  setWeather(index:number){this.weatherIndex=((index%this.weatherNames.length)+this.weatherNames.length)%this.weatherNames.length;this.applyWeather();}
+  setNightMode(night:boolean,scene:THREE.Scene){this.setNight(night,scene);}
+  nextWeather(){this.weatherIndex=(this.weatherIndex+1)%this.weatherNames.length;this.applyWeather();}
+  update(dt:number,player:THREE.Vector3){
+    for(let i=0;i<this.clouds.length;i++){
+      const cloud=this.clouds[i];cloud.position.x+=dt*(2.4+i*.12);
+      if(cloud.position.x>player.x+1800)cloud.position.x=player.x-1800;
+    }
+    if(!this.precipitation||this.weatherIndex===0)return;
+    this.precipitation.position.set(player.x,0,player.z);
+    const positions=this.weatherPositions!;
+    for(let i=1;i<positions.length;i+=3){
+      positions[i]-=dt*(this.weatherIndex===1?18:5);
+      positions[i-1]+=dt*(this.weatherIndex===1?1.5:.25);
+      if(positions[i]<0){
+        positions[i-1]=(Math.random()-.5)*700;
+        positions[i]=Math.random()*220+120;
+        positions[i+1]=(Math.random()-.5)*700;
+      }
+    }
+    this.precipitation.geometry.attributes.position.needsUpdate=true;
+  }
+  private createClouds(){
+    const cloudMaterial=new THREE.MeshStandardMaterial({color:'#e4edf2',transparent:true,opacity:.72,roughness:1,depthWrite:false});
+    for(let i=0;i<18;i++){
+      const cloud=new THREE.Mesh(new THREE.SphereGeometry(36+Math.random()*28,12,8),cloudMaterial);
+      cloud.scale.set(2.2,.45,1);cloud.position.set((Math.random()-0.5)*2600,380+Math.random()*180,(Math.random()-0.5)*2600);
+      cloud.castShadow=false;this.clouds.push(cloud);this.group.add(cloud);
+    }
+  }
+  private createPrecipitation(){
+    const count=1600;this.weatherPositions=new Float32Array(count*3);
+    for(let i=0;i<count;i++){
+      this.weatherPositions[i*3]=(Math.random()-.5)*700;
+      this.weatherPositions[i*3+1]=Math.random()*260;
+      this.weatherPositions[i*3+2]=(Math.random()-.5)*700;
+    }
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(this.weatherPositions,3));
+    const material=new THREE.PointsMaterial({color:'#dbeeff',size:.18,transparent:true,opacity:.78,depthWrite:false,sizeAttenuation:true});
+    this.precipitation=new THREE.Points(geometry,material);this.precipitation.visible=false;this.group.add(this.precipitation);
+  }
+  private applyWeather(){
+    if(!this.precipitation)return;
+    this.precipitation.visible=this.weatherIndex!==0;
+    const points=this.precipitation.material as THREE.PointsMaterial;
+    points.color.set(this.weatherIndex===1?'#c9e6ff':'#f2f5f7');
+    points.size=this.weatherIndex===1?.28:.55;
+    points.opacity=this.weatherIndex===1?.62:.82;
+  }
 
   toggleTime(scene:THREE.Scene){this.setNight(!this.night,scene);}
   nextSeason(){this.seasonIndex=(this.seasonIndex+1)%seasons.length;this.applySeason();}

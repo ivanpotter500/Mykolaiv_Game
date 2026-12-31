@@ -8,11 +8,16 @@ export function parseCityMap(raw: unknown): CityData {
   const sx = 111320 * Math.cos(origin.lat * Math.PI / 180), sy = 110540;
   const project = (lat:number,lon:number):Point2 => ({x:(lon-origin.lon)*sx,y:-(lat-origin.lat)*sy});
   const buildings:CityData['buildings']=[], roads:CityData['roads']=[], water:CityData['water']=[], trees:Point2[]=[], land:CityData['land']=[];
+  const trafficLights:CityData['trafficLights']=[], pointsOfInterest:CityData['pointsOfInterest']=[];
   for (const element of data.elements) {
     const tags = element.tags || {};
     if (element.type === 'node') {
       const node=element as MapNode;
       if (tags.natural==='tree' || tags.natural==='tree_row') trees.push(project(node.lat,node.lon));
+      if (tags.highway==='traffic_signals') trafficLights.push({point:project(node.lat,node.lon),name:'Світлофор'});
+      if (tags.amenity || tags.tourism || tags.historic || tags.shop) {
+        pointsOfInterest.push({point:project(node.lat,node.lon),name:tags['name:uk']||tags.name||tags.amenity||tags.tourism||tags.historic||tags.shop||'Цікаве місце',kind:tags.amenity||tags.tourism||tags.historic||tags.shop||'poi'});
+      }
       continue;
     }
     const way=element as MapWay;
@@ -30,7 +35,10 @@ export function parseCityMap(raw: unknown): CityData {
       const width=Number(tags.width)||defaults[highway]||5.5;
       roads.push({id,points,width,highway,name:tags['name:uk']||tags.name||'',bridge:!!tags.bridge&&tags.bridge!=='no',lanes:Math.max(1,Number(tags.lanes)||1),surface:tags.surface||'unknown'});
     } else if (tags.natural==='water'||tags.waterway==='riverbank'||tags.landuse==='reservoir'||tags.waterway==='canal'||tags.waterway==='river') {
-      water.push({id,points,linear:!closed,name:tags.name||''});
+      const riverWidth=tags.name?.includes('Буг')?360:tags.name?.includes('Інгул')?230:240;
+      const width=Number.parseFloat(tags.width||'')||(tags.waterway==='river'?riverWidth:tags.waterway==='canal'?24:tags.natural==='water'?140:120);
+      const depth=tags.waterway==='river'?5.5:tags.waterway==='canal'?3.2:4;
+      water.push({id,points,linear:!closed,name:tags.name||'',width,depth});
     } else if (closed && (tags.landuse || tags.leisure || tags.natural==='wood')) {
       const kind=tags.landuse||tags.leisure||tags.natural;
       land.push({id,points:points.slice(0,-1),kind});
@@ -61,5 +69,5 @@ export function parseCityMap(raw: unknown): CityData {
     }
     if(best&&best.road.width>=6.5)crossings.push({point:junction.point,direction:best.road.direction,width:best.road.width});
   }
-  return {origin,buildings,roads,water,trees,crossings,land};
+  return {origin,buildings,roads,water,trees,crossings,land,trafficLights,pointsOfInterest};
 }

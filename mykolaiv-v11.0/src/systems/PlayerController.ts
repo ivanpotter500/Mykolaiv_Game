@@ -35,6 +35,8 @@ export class PlayerController {
   private carX=0;private carZ=0;private carAngle=0;private carSpeed=0;
   private personX=0;private personZ=0;private personAngle=0;
   private inCar=true;
+  private firstPerson=false;
+  private readonly headlights:THREE.SpotLight[]=[];
 
   constructor(scene:THREE.Scene){
     this.group.name='player-and-vehicle';
@@ -42,6 +44,12 @@ export class PlayerController {
     this.person.name='temporary-player-character';
     this.createCar();this.createPerson();
     this.group.add(this.car,this.person);scene.add(this.group);
+    for(const lateral of [-.75,.75]){
+      const headlight=new THREE.SpotLight('#ffe8bd',0,55,Math.PI/7,.55,1.4);
+      headlight.position.set(2,.82,lateral);headlight.castShadow=false;
+      const target=new THREE.Object3D();target.position.set(16,.2,lateral);
+      this.car.add(headlight,target);headlight.target=target;this.headlights.push(headlight);
+    }
   }
 
   private createCar(){
@@ -86,6 +94,14 @@ export class PlayerController {
   setKey(code:string,pressed:boolean){if(pressed)this.keys.add(code);else this.keys.delete(code);}
   clearKeys(){this.keys.clear();}
   get isInCar(){return this.inCar;}
+  get isFirstPerson(){return this.firstPerson;}
+  setFirstPerson(value:boolean){this.firstPerson=value;this.syncVisuals();}
+  setHeadlights(enabled:boolean){for(const headlight of this.headlights)headlight.intensity=enabled?180:0;}
+  teleport(x:number,z:number){
+    if(!this.city)return;
+    if(this.inCar){this.carX=x;this.carZ=z;}else{this.personX=x;this.personZ=z;}
+    this.syncVisuals();
+  }
   get activePosition(){return this.activePositionValue.set(this.inCar?this.carX:this.personX,0,this.inCar?this.carZ:this.personZ);}
   get activeHeading(){return this.inCar?this.carAngle:this.personAngle;}
 
@@ -171,6 +187,7 @@ export class PlayerController {
   private syncVisuals(){
     this.car.position.set(this.carX,0,this.carZ);this.car.rotation.y=-this.carAngle;
     this.person.position.set(this.personX,0,this.personZ);this.person.rotation.y=-this.personAngle;
-    this.person.visible=!this.inCar;
+    this.person.visible=!this.inCar&&!this.firstPerson;
+    this.car.visible=true;
   }
 }

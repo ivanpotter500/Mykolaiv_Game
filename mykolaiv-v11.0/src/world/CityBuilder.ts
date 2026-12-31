@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import type {CityData,Point2} from './types';
+import type {CityData,Point2,WaterData} from './types';
 import {materials} from './Materials';
 
 type GeometryBatch={geometries:THREE.BufferGeometry[];material:THREE.Material;name:string;castShadow:boolean;receiveShadow:boolean;limit:number;chunks:number};
@@ -22,6 +22,126 @@ function strip(points:Point2[],width:number,y=.035):THREE.BufferGeometry {
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
+}
+
+function waterSurface(points:Point2[],width:number,y=.08):THREE.BufferGeometry {
+  const spacing=8,across=8,centerline:Point2[]=[],distances:number[]=[0];
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],length=Math.hypot(b.x-a.x,b.y-a.y);
+    const steps=Math.max(1,Math.ceil(length/spacing));
+    for(let step=1;step<=steps;step++){
+      const t=step/steps;
+      centerline.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+      const previous=centerline[centerline.length-2]??points[0];
+      distances.push(distances[distances.length-1]+Math.hypot(centerline.at(-1)!.x-previous.x,centerline.at(-1)!.y-previous.y));
+    }
+  }
+  centerline.unshift(points[0]);
+  const vertices:number[]=[],uvs:number[]=[],indices:number[]=[];
+  for(let row=0;row<centerline.length;row++){
+    const point=centerline[row],before=centerline[Math.max(0,row-1)],after=centerline[Math.min(centerline.length-1,row+1)];
+    const dx=after.x-before.x,dy=after.y-before.y,length=Math.hypot(dx,dy)||1,nx=-dy/length,ny=dx/length;
+    for(let column=0;column<=across;column++){
+      const acrossRatio=column/across*2-1;
+      vertices.push(point.x+nx*width*.5*acrossRatio,y,point.y+ny*width*.5*acrossRatio);
+      uvs.push(column/across,distances[row]/spacing);
+      if(row>0&&column>0){
+        const a=(row-1)*(across+1)+column-1,b=row*(across+1)+column-1,c=a+1,d=b+1;
+        indices.push(a,c,b,c,d,b);
+      }
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
+}
+
+function riverBed(points:Point2[],width:number,depth:number):THREE.BufferGeometry {
+  const geometry=waterSurface(points,width,-.15);
+  const position=geometry.getAttribute('position');
+  const across=8;
+  for(let i=0;i<position.count;i++){
+    const column=i%(across+1),t=Math.abs(column/across*2-1);
+    position.setY(i,t<.68?-depth:-depth+(t-.68)/.32*(depth-.22));
+  }
+  position.needsUpdate=true;geometry.computeVertexNormals();return geometry;
+}
+
+export function createTerrainGeometry(waters:WaterData[],size=8000,segments=400):THREE.BufferGeometry {
+  const vertices=new Float32Array((segments+1)*(segments+1)*3),indices:number[]=[];
+  const half=size/2,step=size/segments;
+  for(let row=0;row<=segments;row++)for(let column=0;column<=segments;column++){
+    const index=(row*(segments+1)+column)*3;
+    vertices[index]=-half+column*step;vertices[index+1]=-.2;vertices[index+2]=-half+row*step;
+  }
+  const channels=waters.filter(water=>water.linear&&water.points.length>1).flatMap(water=>{
+    const radius=Math.max(8,(water.width||85)*.44+14);
+    return water.points.slice(1).map((point,index)=>{
+      const a=water.points[index],dx=point.x-a.x,dz=point.y-a.y;
+      return {a,b:point,dx,dz,lengthSq:dx*dx+dz*dz,radius,minX:Math.min(a.x,point.x)-radius,maxX:Math.max(a.x,point.x)+radius,minZ:Math.min(a.y,point.y)-radius,maxZ:Math.max(a.y,point.y)+radius};
+    });
+  });
+  const polygons=waters.filter(water=>!water.linear&&water.points.length>=3).map(water=>{
+    const xs=water.points.map(point=>point.x),zs=water.points.map(point=>point.y);
+    return {points:water.points,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+  });
+  const insideWater=(x:number,z:number)=>{
+    for(const segment of channels){
+      if(x<segment.minX||x>segment.maxX||z<segment.minZ||z>segment.maxZ)continue;
+      const t=segment.lengthSq?THREE.MathUtils.clamp(((x-segment.a.x)*segment.dx+(z-segment.a.y)*segment.dz)/segment.lengthSq,0,1):0;
+      const dx=x-(segment.a.x+segment.dx*t),dz=z-(segment.a.y+segment.dz*t);
+      if(dx*dx+dz*dz<segment.radius*segment.radius)return true;
+    }
+    for(const polygon of polygons){
+      if(x<polygon.minX||x>polygon.maxX||z<polygon.minZ||z>polygon.maxZ)continue;
+      let inside=false;
+      for(let i=0,j=polygon.points.length-1;i<polygon.points.length;j=i++){
+        const a=polygon.points[i],b=polygon.points[j];
+        if((a.y>z)!==(b.y>z)&&x<(b.x-a.x)*(z-a.y)/(b.y-a.y)+a.x)inside=!inside;
+      }
+      if(inside)return true;
+    }
+    return false;
+  };
+  for(let row=0;row<segments;row++)for(let column=0;column<segments;column++){
+    const x=-half+(column+.5)*step,z=-half+(row+.5)*step;
+    if(insideWater(x,z))continue;
+    const a=row*(segments+1)+column,b=a+1,c=a+segments+1,d=c+1;
+    indices.push(a,c,b,c,d,b);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
+}
+
+function subdivideWater(geometry:THREE.BufferGeometry,subdivisions=8):THREE.BufferGeometry {
+  const source=geometry.index?geometry.toNonIndexed():geometry;
+  const positions=source.getAttribute('position'),vertices:number[]=[],uvs:number[]=[],indices:number[]=[];
+  for(let triangle=0;triangle<positions.count;triangle+=3){
+    const a=new THREE.Vector3().fromBufferAttribute(positions,triangle);
+    const b=new THREE.Vector3().fromBufferAttribute(positions,triangle+1);
+    const c=new THREE.Vector3().fromBufferAttribute(positions,triangle+2);
+    const rows:number[][]=[];
+    for(let i=0;i<=subdivisions;i++){
+      const row:number[]=[];
+      for(let j=0;j<=subdivisions-i;j++){
+        const point=a.clone().multiplyScalar(1-(i+j)/subdivisions)
+          .addScaledVector(b,i/subdivisions).addScaledVector(c,j/subdivisions);
+        row.push(vertices.length/3);vertices.push(point.x,point.y,point.z);uvs.push(point.x/2,point.z/2);
+      }
+      rows.push(row);
+    }
+    for(let i=0;i<subdivisions;i++)for(let j=0;j<subdivisions-i;j++){
+      const p=rows[i][j],q=rows[i+1][j],r=rows[i][j+1];
+      indices.push(p,q,r);
+      if(j<subdivisions-i-1)indices.push(q,rows[i+1][j+1],r);
+    }
+  }
+  const result=new THREE.BufferGeometry();
+  result.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  result.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  result.setIndex(indices);result.computeVertexNormals();source.dispose();return result;
 }
 
 function offsetPath(points:Point2[],offset:number):Point2[] {
@@ -102,6 +222,16 @@ function crosswalkGeometry(city:CityData):THREE.BufferGeometry|null {
 
 export class CityBuilder {
   readonly group=new THREE.Group();
+  private readonly trafficLampMaterials:THREE.MeshStandardMaterial[]=[];
+  updateTrafficLights(time:number){
+    const cycle=(time%24)/24*3;
+    for(let i=0;i<this.trafficLampMaterials.length;i++){
+      const lampIndex=i%3,material=this.trafficLampMaterials[i];
+      const active=((Math.floor(cycle)%2===0&&lampIndex===2)||((Math.floor(cycle)%2===1)&&lampIndex===0));
+      material.emissive.set(active?(lampIndex===0?'#ff2e20':'#28dd67'):'#000000');
+      material.emissiveIntensity=active?1.8:0;
+    }
+  }
 
   build(city:CityData):THREE.Group {
     this.clear();
@@ -166,17 +296,51 @@ export class CityBuilder {
     }
     for(const water of city.water){
       if(water.points.length<2)continue;
-      const geometry=water.linear?strip(water.points,85,-.08):water.points.length>=3?new THREE.ShapeGeometry(shapeFrom(water.points)):null;
-      if(!geometry)continue;
-      if(!water.linear){geometry.rotateX(-Math.PI/2);geometry.translate(0,-.12,0);}
-      addBatch(this.group,batches,spatialKey(water.points),geometry,materials.water,water.linear?'waterway':'water',false,false);
+      if(water.linear){
+        const width=Math.max(8,water.width||85);
+        const bed=riverBed(water.points,width*.9,Math.max(1,water.depth||4));
+        const bedMesh=new THREE.Mesh(bed,materials.waterBed);bedMesh.name=`river-bed:${water.id}`;bedMesh.receiveShadow=true;
+        const surface=new THREE.Mesh(waterSurface(water.points,width*.88,.08),materials.water);
+        surface.name=`river-surface:${water.id}`;surface.renderOrder=2;this.group.add(bedMesh,surface);
+        for(const side of [-1,1]){
+          const bankPoints=offsetPath(water.points,side*(width*.44+14));
+          const bank=new THREE.Mesh(strip(bankPoints,28,-.11),materials.riverBank);
+          bank.name=`river-bank:${water.id}:${side}`;bank.receiveShadow=true;this.group.add(bank);
+        }
+      }else if(water.points.length>=3){
+        const bedGeometry=new THREE.ShapeGeometry(shapeFrom(water.points));
+        bedGeometry.rotateX(-Math.PI/2);bedGeometry.translate(0,-Math.max(1,water.depth||4),0);
+        const bedMesh=new THREE.Mesh(bedGeometry,materials.waterBed);bedMesh.name=`water-bed:${water.id}`;
+        const surfaceGeometry=new THREE.ShapeGeometry(shapeFrom(water.points));
+        surfaceGeometry.rotateX(-Math.PI/2);surfaceGeometry.translate(0,.08,0);
+        const surface=new THREE.Mesh(subdivideWater(surfaceGeometry),materials.water);surface.name=`water-surface:${water.id}`;surface.renderOrder=2;
+        this.group.add(bedMesh,surface);
+      }
     }
-    flushBatches(this.group,batches);
 
-    if(city.trees.length){
+    const vegetation=[...city.trees];
+    if(vegetation.length<280){
+      let seed=17;
+      for(const road of city.roads){
+        if(!road.points.length)continue;
+        for(let i=1;i<road.points.length;i++){
+          const a=road.points[i-1],b=road.points[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+          if(len<12)continue;
+          seed=(seed*1664525+1013904223)>>>0;
+          const t=((seed>>>8)%100)/100;
+          const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+          const side=(seed&1)?1:-1;
+          const distance=road.width/2+6+((seed>>>12)%18);
+          vegetation.push({x:a.x+dx*t+nx*distance*side,y:a.y+dy*t+ny*distance*side});
+          if(vegetation.length>=280)break;
+        }
+        if(vegetation.length>=280)break;
+      }
+    }
+    if(vegetation.length){
       const trunkGeometry=new THREE.CylinderGeometry(.13,.2,2.7,7),crownGeometry=new THREE.IcosahedronGeometry(1.65,2);
-      const trunks=new THREE.InstancedMesh(trunkGeometry,materials.treeTrunk,city.trees.length),crowns=new THREE.InstancedMesh(crownGeometry,materials.treeLeaf,city.trees.length),object=new THREE.Object3D();
-      city.trees.forEach((point,index)=>{
+      const trunks=new THREE.InstancedMesh(trunkGeometry,materials.treeTrunk,vegetation.length),crowns=new THREE.InstancedMesh(crownGeometry,materials.treeLeaf,vegetation.length),object=new THREE.Object3D();
+      vegetation.forEach((point,index)=>{
         const scale=.78+(index%7)*.075;
         object.position.set(point.x,1.25*scale,point.y);object.scale.set(scale,scale,scale);object.rotation.set(0,(index*2.399)%Math.PI,0);object.updateMatrix();trunks.setMatrixAt(index,object.matrix);
         object.position.set(point.x,3.15*scale,point.y);object.scale.set(scale,scale*1.12,scale);object.updateMatrix();crowns.setMatrixAt(index,object.matrix);
@@ -184,10 +348,30 @@ export class CityBuilder {
       trunks.name='osm-tree-trunks';crowns.name='osm-tree-canopies';trunks.castShadow=true;crowns.castShadow=true;
       trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;this.group.add(trunks,crowns);
     }
+    if(city.trafficLights.length){
+      const poleGeometry=new THREE.CylinderGeometry(.08,.12,3.4,8);
+      const boxGeometry=new THREE.BoxGeometry(.55,.95,.35);
+      for(const light of city.trafficLights){
+        const signal=new THREE.Group();signal.position.set(light.point.x,0,light.point.y);
+        const pole=new THREE.Mesh(poleGeometry,materials.wood);pole.position.y=1.7;pole.castShadow=true;signal.add(pole);
+        const box=new THREE.Mesh(boxGeometry,new THREE.MeshStandardMaterial({color:'#1d2528',roughness:.7}));
+        box.position.y=3.55;box.castShadow=true;signal.add(box);
+        for(let i=0;i<3;i++){
+          const lampMaterial=new THREE.MeshStandardMaterial({
+            color:i===0?'#ff2e20':i===1?'#ffc400':'#28dd67',emissive:i===2?'#28dd67':'#000000',emissiveIntensity:i===2?1.2:0
+          });
+          const lamp=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),lampMaterial);
+          this.trafficLampMaterials.push(lampMaterial);
+          lamp.position.set(0,3.82-i*.28,.19);signal.add(lamp);
+        }
+        this.group.add(signal);
+      }
+    }
     return this.group;
   }
 
   clear(){
+    this.trafficLampMaterials.length=0;
     const geometries=new Set<THREE.BufferGeometry>();
     this.group.traverse(object=>{if(object instanceof THREE.Mesh)geometries.add(object.geometry);});
     geometries.forEach(geometry=>geometry.dispose());
