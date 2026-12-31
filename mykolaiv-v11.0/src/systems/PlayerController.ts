@@ -41,9 +41,14 @@ export class PlayerController {
   private drowning=false;
   private breathSeconds=12;
   private swimClock=0;
+  private walkClock=0;
   private inCar=true;
   private firstPerson=false;
   private readonly headlights:THREE.SpotLight[]=[];
+  private readonly leftArm=new THREE.Group();
+  private readonly rightArm=new THREE.Group();
+  private readonly leftLeg=new THREE.Group();
+  private readonly rightLeg=new THREE.Group();
 
   constructor(scene:THREE.Scene){
     this.group.name='player-and-vehicle';
@@ -72,10 +77,57 @@ export class PlayerController {
   }
 
   private createPerson(){
-    const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.68,4,8),new THREE.MeshStandardMaterial({color:'#287db0',roughness:.8}));
-    body.position.y=.86;body.castShadow=true;this.person.add(body);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.23,12,8),new THREE.MeshStandardMaterial({color:'#e4b996',roughness:.9}));
-    head.position.y=1.57;head.castShadow=true;this.person.add(head);
+    const skin=new THREE.MeshStandardMaterial({color:'#dba982',roughness:.86});
+    const shirt=new THREE.MeshStandardMaterial({color:'#287db0',roughness:.78});
+    const pants=new THREE.MeshStandardMaterial({color:'#26384a',roughness:.88});
+    const shoes=new THREE.MeshStandardMaterial({color:'#25201d',roughness:.95});
+    const hair=new THREE.MeshStandardMaterial({color:'#2d241e',roughness:.95});
+
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.58,6,10),shirt);
+    torso.position.y=.99;torso.scale.set(1,1,.72);torso.castShadow=true;this.person.add(torso);
+    const shoulders=new THREE.Mesh(new THREE.BoxGeometry(.78,.22,.34),shirt);
+    shoulders.position.y=1.25;shoulders.castShadow=true;this.person.add(shoulders);
+
+    const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.16,10),skin);
+    neck.position.y=1.43;neck.castShadow=true;this.person.add(neck);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.23,16,12),skin);
+    head.position.y=1.68;head.scale.set(.88,1.05,.9);head.castShadow=true;this.person.add(head);
+    const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.235,16,8,0,Math.PI*2,0,Math.PI*.48),hair);
+    hairCap.position.set(0,1.76,.015);hairCap.scale.set(.9,1,.92);hairCap.castShadow=true;this.person.add(hairCap);
+    const sideburnMaterial=new THREE.MeshStandardMaterial({color:'#2d241e',roughness:.95});
+    for(const side of [-1,1]){
+      const sideburn=new THREE.Mesh(new THREE.BoxGeometry(.08,.18,.055),sideburnMaterial);
+      sideburn.position.set(.02,1.65,side*.205);sideburn.castShadow=true;this.person.add(sideburn);
+    }
+    for(const side of [-1,1]){
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshStandardMaterial({color:'#25313b',roughness:.7}));
+      eye.position.set(.205,1.70,side*.082);eye.scale.z=.45;eye.castShadow=false;this.person.add(eye);
+      const brow=new THREE.Mesh(new THREE.BoxGeometry(.055,.012,.018),hair);
+      brow.position.set(.214,1.755,side*.082);brow.rotation.y=side*.08;brow.castShadow=false;this.person.add(brow);
+    }
+    const nose=new THREE.Mesh(new THREE.ConeGeometry(.035,.09,6),skin);
+    nose.position.set(.21,1.67,0);nose.rotation.z=-Math.PI/2;nose.castShadow=true;this.person.add(nose);
+    const mouth=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,.018),new THREE.MeshStandardMaterial({color:'#8b554b',roughness:.9}));
+    mouth.position.set(.217,1.57,0);mouth.castShadow=false;this.person.add(mouth);
+
+    for(const [limb,side] of [[this.leftArm,-1],[this.rightArm,1]] as const){
+      limb.position.set(side*.43,1.18,0);
+      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.18,3,6),shirt);
+      sleeve.position.y=-.08;sleeve.castShadow=true;limb.add(sleeve);
+      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.28,3,7),skin);
+      arm.position.y=-.32;arm.castShadow=true;limb.add(arm);
+      const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,10,7),skin);
+      hand.position.y=-.53;hand.scale.set(.82,1.05,.8);hand.castShadow=true;limb.add(hand);
+      this.person.add(limb);
+    }
+    for(const [limb,side] of [[this.leftLeg,-1],[this.rightLeg,1]] as const){
+      limb.position.set(side*.19,.72,0);
+      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.42,4,8),pants);
+      leg.position.y=-.28;leg.castShadow=true;limb.add(leg);
+      const shoe=new THREE.Mesh(new THREE.BoxGeometry(.25,.14,.42),shoes);
+      shoe.position.set(0,-.55,.11);shoe.castShadow=true;limb.add(shoe);
+      this.person.add(limb);
+    }
   }
 
   setCity(city:CityData){
@@ -175,6 +227,7 @@ export class PlayerController {
       const move=(up?1:0)-(down?.6:0);
       const speed=inWater?(sprint?5.8:3.4):(sprint?12:6.5);
       if(move){
+        this.walkClock+=dt*speed*.65;
         const x=this.personX+Math.cos(this.personAngle)*move*speed*dt;
         const z=this.personZ+Math.sin(this.personAngle)*move*speed*dt;
         if(!this.collides(x,z,this.personAngle,false)){this.personX=x;this.personZ=z;}
@@ -266,5 +319,21 @@ export class PlayerController {
     this.person.position.set(this.personX,this.personY,this.personZ);this.person.rotation.y=-this.personAngle;
     this.person.visible=!this.inCar&&!this.firstPerson;
     this.car.visible=true;
+    const moving=!this.inCar&&(this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.keys.has('KeyA')||this.keys.has('ArrowLeft')||this.keys.has('KeyD')||this.keys.has('ArrowRight'));
+    const gait=moving?Math.sin(this.walkClock)*.62:0;
+    const breathing=Math.sin(performance.now()*0.002)*.018;
+    this.leftLeg.rotation.x=gait;
+    this.rightLeg.rotation.x=-gait;
+    this.leftArm.rotation.x=-gait*.72;
+    this.rightArm.rotation.x=gait*.72;
+    this.leftLeg.position.y=.72+breathing*.15;
+    this.rightLeg.position.y=.72+breathing*.15;
+    if(this.swimming){
+      this.leftArm.rotation.x=-1.15;this.rightArm.rotation.x=-1.15;
+      this.leftLeg.rotation.x=.55;this.rightLeg.rotation.x=.55;
+      this.person.rotation.z=-.12;
+    }else{
+      this.person.rotation.z=0;
+    }
   }
 }
