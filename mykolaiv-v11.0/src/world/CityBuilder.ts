@@ -11,6 +11,17 @@ function shapeFrom(points:Point2[]):THREE.Shape {
   shape.closePath();return shape;
 }
 
+function pathDirectionAt(points:Point2[],point:Point2):Point2 {
+  let nearest={x:1,y:0},bestDistance=Infinity;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.y-a.y,lengthSq=dx*dx+dz*dz;
+    const t=lengthSq?THREE.MathUtils.clamp(((point.x-a.x)*dx+(point.y-a.y)*dz)/lengthSq,0,1):0;
+    const distance=(point.x-a.x-dx*t)**2+(point.y-a.y-dz*t)**2;
+    if(distance<bestDistance){bestDistance=distance;const length=Math.sqrt(lengthSq)||1;nearest={x:dx/length,y:dz/length};}
+  }
+  return nearest;
+}
+
 function strip(points:Point2[],width:number,y=.035):THREE.BufferGeometry {
   const vertices:number[]=[],indices:number[]=[];
   for(let i=0;i<points.length;i++){
@@ -152,7 +163,55 @@ function offsetPath(points:Point2[],offset:number):Point2[] {
   });
 }
 
-function dashGeometry(points:Point2[],dash=3,gap=3):THREE.BufferGeometry {
+function samplePath(points:Point2[],spacing:number):Point2[] {
+  const cumulative=[0];
+  for(let i=1;i<points.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y));
+  const total=cumulative[cumulative.length-1]||0,result:Point2[]=[];
+  for(let distance=0;distance<total;distance+=spacing){
+    let segment=1;
+    while(segment<cumulative.length-1&&cumulative[segment]<distance)segment++;
+    const a=points[segment-1],b=points[segment],length=cumulative[segment]-cumulative[segment-1];
+    const t=length?(distance-cumulative[segment-1])/length:0;
+    result.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+  }
+  if(points.length)result.push(points[points.length-1]);
+  return result;
+}
+
+function crossingWater(road:CityData['roads'][number],waters:WaterData[]):WaterData|null {
+  for(const water of waters){
+    if(!water.linear)continue;
+    for(let i=1;i<road.points.length;i++)for(let j=1;j<water.points.length;j++){
+      const a=road.points[i-1],b=road.points[i],c=water.points[j-1],d=water.points[j];
+      const rx=b.x-a.x,rz=b.y-a.y,sx=d.x-c.x,sz=d.y-c.y,denominator=rx*sz-rz*sx;
+      if(Math.abs(denominator)<1e-8)continue;
+      const t=((c.x-a.x)*sz-(c.y-a.y)*sx)/denominator,u=((c.x-a.x)*rz-(c.y-a.y)*rx)/denominator;
+      if(t>=0&&t<=1&&u>=0&&u<=1)return water;
+    }
+  }
+  return null;
+}
+
+function pointNearWater(point:Point2,water:WaterData):boolean {
+  const radius=Math.max(5,(water.width||85)*.46);
+  for(let i=1;i<water.points.length;i++){
+    const a=water.points[i-1],b=water.points[i],dx=b.x-a.x,dz=b.y-a.y,lenSq=dx*dx+dz*dz;
+    const t=lenSq?THREE.MathUtils.clamp(((point.x-a.x)*dx+(point.y-a.y)*dz)/lenSq,0,1):0;
+    if((point.x-a.x-dx*t)**2+(point.y-a.y-dz*t)**2<=radius*radius)return true;
+  }
+  return false;
+}
+
+function pointInShape(point:Point2,points:Point2[]):boolean {
+  let inside=false;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const a=points[i],b=points[j];
+    if((a.y>point.y)!==(b.y>point.y)&&point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+  }
+  return inside;
+}
+
+function dashGeometry(points:Point2[],dash=3,gap=3,y=.075):THREE.BufferGeometry {
   const vertices:number[]=[],indices:number[]=[];
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
@@ -160,7 +219,7 @@ function dashGeometry(points:Point2[],dash=3,gap=3):THREE.BufferGeometry {
     const ux=dx/len,uy=dy/len,nx=-uy*.065,ny=ux*.065;
     for(let d=0;d<len;d+=dash+gap){
       const end=Math.min(len,d+dash),sx=a.x+ux*d,sy=a.y+uy*d,ex=a.x+ux*end,ey=a.y+uy*end,k=vertices.length/3;
-      vertices.push(sx+nx,.075,sy+ny,sx-nx,.075,sy-ny,ex+nx,.075,ey+ny,ex-nx,.075,ey-ny);
+      vertices.push(sx+nx,y,sy+ny,sx-nx,y,sy-ny,ex+nx,y,ey+ny,ex-nx,y,ey-ny);
       indices.push(k,k+2,k+1,k+1,k+2,k+3);
     }
   }
@@ -207,10 +266,11 @@ function crosswalkGeometry(city:CityData):THREE.BufferGeometry|null {
     const ux=crossing.direction.x,uy=crossing.direction.y,nx=-uy,ny=ux,width=Math.min(crossing.width,12);
     for(let offset=-2;offset<=2;offset++){
       const cx=crossing.point.x+ux*offset,cy=crossing.point.y+uy*offset,halfLength=width*.42,halfWidth=.18,k=vertices.length/3;
-      vertices.push(cx+nx*halfLength-ux*halfWidth,.078,cy+ny*halfLength-uy*halfWidth);
-      vertices.push(cx-nx*halfLength-ux*halfWidth,.078,cy-ny*halfLength-uy*halfWidth);
-      vertices.push(cx+nx*halfLength+ux*halfWidth,.078,cy+ny*halfLength+uy*halfWidth);
-      vertices.push(cx-nx*halfLength+ux*halfWidth,.078,cy-ny*halfLength+uy*halfWidth);
+      const y=(crossing.elevation||0)+.078;
+      vertices.push(cx+nx*halfLength-ux*halfWidth,y,cy+ny*halfLength-uy*halfWidth);
+      vertices.push(cx-nx*halfLength-ux*halfWidth,y,cy-ny*halfLength-uy*halfWidth);
+      vertices.push(cx+nx*halfLength+ux*halfWidth,y,cy+ny*halfLength+uy*halfWidth);
+      vertices.push(cx-nx*halfLength+ux*halfWidth,y,cy-ny*halfLength+uy*halfWidth);
       indices.push(k,k+2,k+1,k+1,k+2,k+3);
     }
   }
@@ -236,6 +296,8 @@ export class CityBuilder {
   build(city:CityData):THREE.Group {
     this.clear();
     const batches=new Map<string,GeometryBatch>();
+    const bridgePostMatrices:THREE.Matrix4[]=[];
+    const postTransform=new THREE.Object3D();
     for(const area of city.land){
       if(area.points.length<3)continue;
       const geometry=new THREE.ShapeGeometry(shapeFrom(area.points));geometry.rotateX(-Math.PI/2);geometry.translate(0,-.105,0);
@@ -245,22 +307,56 @@ export class CityBuilder {
     for(const road of city.roads){
       if(road.points.length<2)continue;
       const key=spatialKey(road.points);
-      addBatch(this.group,batches,key,strip(road.points,road.width),materials.roadFor(road.surface),`road:${road.surface}`,false,true);
+      const elevation=road.bridge?(road.bridgeHeight||5.2):Math.max(0,(road.layer||0)*3);
+      const surfaceY=elevation+.035;
+      addBatch(this.group,batches,key,strip(road.points,road.width,surfaceY),materials.roadFor(road.surface),`road:${road.surface}`,false,true);
       if(!['footway','path','steps','pedestrian','cycleway','bridleway'].includes(road.highway)){
         const offset=road.width/2+.55;
-        addBatch(this.group,batches,key,strip(offsetPath(road.points,offset),1.1,.018),materials.sidewalk,'sidewalk',false,true);
-        addBatch(this.group,batches,key,strip(offsetPath(road.points,-offset),1.1,.018),materials.sidewalk,'sidewalk',false,true);
+        addBatch(this.group,batches,key,strip(offsetPath(road.points,offset),1.1,elevation+.018),materials.sidewalk,'sidewalk',false,true);
+        addBatch(this.group,batches,key,strip(offsetPath(road.points,-offset),1.1,elevation+.018),materials.sidewalk,'sidewalk',false,true);
       }
       if(!['footway','path','steps','pedestrian'].includes(road.highway)&&road.width>=6){
         const edgeOffset=Math.max(0,road.width/2-.2);
-        addBatch(this.group,batches,key,strip(offsetPath(road.points,edgeOffset),.12,.068),materials.roadEdgeLine,'road-edge',false,false);
-        addBatch(this.group,batches,key,strip(offsetPath(road.points,-edgeOffset),.12,.068),materials.roadEdgeLine,'road-edge',false,false);
+        addBatch(this.group,batches,key,strip(offsetPath(road.points,edgeOffset),.12,elevation+.068),materials.roadEdgeLine,'road-edge',false,false);
+        addBatch(this.group,batches,key,strip(offsetPath(road.points,-edgeOffset),.12,elevation+.068),materials.roadEdgeLine,'road-edge',false,false);
         if(road.lanes>=2||['primary','secondary','trunk','motorway'].includes(road.highway))
-          addBatch(this.group,batches,key,dashGeometry(road.points),materials.roadMark,'road-mark',false,false);
+          addBatch(this.group,batches,key,dashGeometry(road.points,3,3,elevation+.075),materials.roadMark,'road-mark',false,false);
       }
-      if(road.bridge)addBatch(this.group,batches,key,strip(road.points,road.width+1.1,.09),materials.bridge,'bridge',false,true);
+      if(road.bridge){
+        const bridgeHeight=road.bridgeHeight||5.2;
+        addBatch(this.group,batches,key,strip(road.points,road.width+1.8,bridgeHeight-.24),materials.bridge,'bridge-deck',false,true);
+        for(const side of [-1,1]){
+          const offset=side*(road.width/2+.7);
+          addBatch(this.group,batches,key,strip(offsetPath(road.points,offset),.16,bridgeHeight+1.15),materials.bridgeRail,'bridge-rail',false,false);
+          addBatch(this.group,batches,key,strip(offsetPath(road.points,offset),.12,bridgeHeight+.65),materials.bridgeRail,'bridge-rail-mid',false,false);
+          for(const point of samplePath(road.points,14)){
+            const direction=pathDirectionAt(road.points,point);
+            const x=point.x-direction.y*offset,z=point.y+direction.x*offset;
+            postTransform.position.set(x,bridgeHeight+.55,z);postTransform.scale.set(.16,1.15,.16);
+            postTransform.rotation.set(0,0,0);postTransform.updateMatrix();bridgePostMatrices.push(postTransform.matrix.clone());
+          }
+        }
+        const river=crossingWater(road,city.water);
+        if(river){
+          const depth=Math.max(1,river.depth||4),height=bridgeHeight+depth-.35;
+          const pierGeometry=new THREE.CylinderGeometry(1.8,2.4,height,10);
+          const pierMaterial=new THREE.MeshStandardMaterial({color:'#777b79',roughness:.9});
+          for(const point of samplePath(road.points,48)){
+            if(!pointNearWater(point,river))continue;
+            const pier=new THREE.Mesh(pierGeometry,pierMaterial);
+            pier.position.set(point.x,(bridgeHeight-.35-depth)/2,point.y);pier.castShadow=true;pier.receiveShadow=true;
+            pier.name=`bridge-pier:${road.id}`;this.group.add(pier);
+          }
+          addBatch(this.group,batches,key,strip(road.points,road.width+4,bridgeHeight-.36),materials.bridge,'bridge-support-cap',false,true);
+        }
+      }
     }
     flushBatches(this.group,batches);
+    if(bridgePostMatrices.length){
+      const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),materials.bridgeRail,bridgePostMatrices.length);
+      bridgePostMatrices.forEach((matrix,index)=>posts.setMatrixAt(index,matrix));
+      posts.instanceMatrix.needsUpdate=true;posts.castShadow=true;this.group.add(posts);
+    }
     const crossings=crosswalkGeometry(city);
     if(crossings)this.group.add(new THREE.Mesh(crossings,materials.crosswalk));
 
@@ -319,22 +415,26 @@ export class CityBuilder {
     }
 
     const vegetation=[...city.trees];
-    if(vegetation.length<280){
+    if(vegetation.length<1800){
       let seed=17;
+      const occupied=new Set(vegetation.map(point=>`${Math.round(point.x/22)},${Math.round(point.y/22)}`));
       for(const road of city.roads){
-        if(!road.points.length)continue;
+        if(!road.points.length||['motorway','trunk','raceway','steps'].includes(road.highway))continue;
         for(let i=1;i<road.points.length;i++){
           const a=road.points[i-1],b=road.points[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
-          if(len<12)continue;
-          seed=(seed*1664525+1013904223)>>>0;
-          const t=((seed>>>8)%100)/100;
+          if(len<36)continue;
           const ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
-          const side=(seed&1)?1:-1;
-          const distance=road.width/2+6+((seed>>>12)%18);
-          vegetation.push({x:a.x+dx*t+nx*distance*side,y:a.y+dy*t+ny*distance*side});
-          if(vegetation.length>=280)break;
+          for(let along=28;along<len&&vegetation.length<1800;along+=58){
+            seed=(seed*1664525+1013904223)>>>0;
+            const t=along/len,side=(seed&1)?1:-1,distance=road.width/2+8+((seed>>>12)%12);
+            const point={x:a.x+dx*t+nx*distance*side,y:a.y+dy*t+ny*distance*side};
+            const cell=`${Math.round(point.x/22)},${Math.round(point.y/22)}`;
+            if(occupied.has(cell)||city.water.some(water=>water.linear?pointNearWater(point,water):water.points.length>=3&&pointInShape(point,water.points)))continue;
+            occupied.add(cell);vegetation.push(point);
+          }
+          if(vegetation.length>=1800)break;
         }
-        if(vegetation.length>=280)break;
+        if(vegetation.length>=1800)break;
       }
     }
     if(vegetation.length){

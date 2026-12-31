@@ -10,15 +10,16 @@ function facadeTexture():THREE.CanvasTexture {
 const facadeMap=facadeTexture();
 const baseFacade=new THREE.MeshStandardMaterial({map:facadeMap,roughness:.86});
 const roadSurfaces:Record<string,THREE.MeshStandardMaterial>={};
-const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#278aa5',roughness:.2,metalness:.04,transparent:true,opacity:.72,depthWrite:false,clearcoat:.9,clearcoatRoughness:.12,side:THREE.DoubleSide});
+const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#278aa5',roughness:.11,metalness:.035,transparent:true,opacity:.62,depthWrite:false,clearcoat:1,clearcoatRoughness:.06,side:THREE.DoubleSide});
 let waterTime=0;
 type WaterShaderState={uniforms:Record<string,{value:number}>};
 waterMaterial.onBeforeCompile=(shader)=>{
   shader.uniforms.uWaterTime={value:0};
   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>\nuniform float uWaterTime;\n#ifndef USE_UV\nattribute vec2 uv;\n#endif\nvarying vec2 vWaterUv;`);
+  shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>\nfloat normalPhase=uv.y*.45-uWaterTime*1.7+sin(uv.x*6.283+uWaterTime*.35)*.45;\nobjectNormal=normalize(vec3(-cos(normalPhase)*.035,1.0,-cos(uv.x*6.283+uWaterTime*.35)*.09));`);
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\nvWaterUv=uv;\nfloat phase=vWaterUv.y*.45-uWaterTime*1.7+sin(vWaterUv.x*6.283+uWaterTime*.35)*.45;\n  float wave=sin(phase)*.28+sin(vWaterUv.y*.92-uWaterTime*2.2+vWaterUv.x*3.0)*.08;\ntransformed.y+=wave;`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterUv;`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\nfloat caustic=sin(vWaterUv.x*22.0+vWaterUv.y*.04-uWaterTime)*sin(vWaterUv.y*.06+uWaterTime*.7);\ndiffuseColor.rgb*=1.0+caustic*.055;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\nfloat caustic=max(0.0,sin(vWaterUv.x*22.0+vWaterUv.y*.04-uWaterTime)*sin(vWaterUv.y*.06+uWaterTime*.7));\ndiffuseColor.rgb+=vec3(.12,.16,.15)*pow(caustic,4.0);`);
   (waterMaterial.userData as {waterShader?:WaterShaderState}).waterShader=shader;
 };
 export function updateWaterTime(time:number){waterTime=time;const shader=(waterMaterial.userData as {waterShader?:WaterShaderState}).waterShader;if(shader)shader.uniforms.uWaterTime.value=waterTime;}
@@ -28,6 +29,7 @@ export const materials={
   roadEdgeLine:new THREE.MeshStandardMaterial({color:'#d7d2c7',roughness:.9}),roadMark:new THREE.MeshStandardMaterial({color:'#e6dfc9',roughness:.85}),
   crosswalk:new THREE.MeshStandardMaterial({color:'#f0eadc',roughness:.9}),
   bridge:new THREE.MeshStandardMaterial({color:'#565c60',roughness:.9}),
+  bridgeRail:new THREE.MeshStandardMaterial({color:'#454d51',roughness:.62,metalness:.28}),
   sidewalk:new THREE.MeshStandardMaterial({color:'#aaa69c',roughness:1}),
   water:waterMaterial,
   waterBed:new THREE.MeshStandardMaterial({color:'#5b6a54',roughness:.92}),

@@ -6,6 +6,7 @@ import {CityBuilder,createTerrainGeometry} from './world/CityBuilder';
 import {TrafficSystem} from './systems/TrafficSystem';
 import {parseCityMap} from './world/MapLoader';
 import {PlayerController} from './systems/PlayerController';
+import {StreetLightingSystem} from './systems/StreetLightingSystem';
 import type {CityData} from './world/types';
 import {updateWaterTime} from './world/Materials';
 import * as L from 'leaflet';
@@ -36,9 +37,11 @@ const environment=new Environment(scene,groundMaterial);
 const cityBuilder=new CityBuilder();scene.add(cityBuilder.group);
 const player=new PlayerController(scene);
 const traffic=new TrafficSystem(scene);
+const streetLights=new StreetLightingSystem(scene);
 const ground=new THREE.Mesh<THREE.BufferGeometry>(new THREE.PlaneGeometry(12000,12000),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.2;ground.receiveShadow=true;scene.add(ground);
 // The debug grid is intentionally omitted from the normal city view.
 let playing=false;
+let waterStatus:'dry'|'swimming'|'drowning'='dry';
 let currentCity:CityData|null=null;
 let ambientContext:AudioContext|null=null;
 let ambientGain:GainNode|null=null;
@@ -69,7 +72,7 @@ function showCity(data:CityData){
     ground.geometry=new THREE.PlaneGeometry(12000,12000);
     ground.rotation.x=-Math.PI/2;ground.position.y=-.2;
   }
-  player.setCity(data);traffic.setCity(data);loading.hidden=true;hud.hidden=false;
+  player.setCity(data);traffic.setCity(data);streetLights.setCity(data);loading.hidden=true;hud.hidden=false;
   stats.textContent=`${data.buildings.length} будівель · ${data.roads.length} доріг · ${traffic.vehicleCount} авто · ${traffic.pedestrianCount} людей`;
   controls.target.set(0,0,0);camera.position.set(260,260,320);
 }
@@ -233,8 +236,16 @@ function frame(){
   cityBuilder.updateTrafficLights(performance.now()/1000);
   updateWaterTime(performance.now()/1000);
   environment.update(dt,player.activePosition);
+  streetLights.update(player.activePosition,environment.timeName==='Ніч',dt);
   if(playing){
     player.update(dt);
+    const nextWaterStatus=player.isDrowning?'drowning':player.isSwimming?'swimming':'dry';
+    if(nextWaterStatus!==waterStatus){
+      if(nextWaterStatus==='swimming')gameMessage.textContent='Плаваєш · WASD — рух · Space — пірнути, 12 с кисню';
+      else if(nextWaterStatus==='drowning')gameMessage.textContent='Тонеш! Відпусти Space, щоб спливти.';
+      else if(waterStatus!=='dry')gameMessage.textContent='';
+      waterStatus=nextWaterStatus;
+    }
     const p=player.activePosition,heading=player.activeHeading;
     if(player.isFirstPerson){
       const eye=new THREE.Vector3(p.x+Math.cos(heading)*(player.isInCar?1.1:.05),p.y+(player.isInCar?1.55:1.6),p.z+Math.sin(heading)*(player.isInCar?1.1:.05));

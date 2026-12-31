@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {MarchingCubes} from 'three/addons/objects/MarchingCubes.js';
 import {materials} from './Materials';
 
 const seasons=[
@@ -21,7 +22,7 @@ export class Environment {
   private precipitation:THREE.Points|null=null;
   private readonly weatherNames=['Ясно','Дощ','Сніг'];
   private weatherPositions:Float32Array|null=null;
-  private readonly clouds:THREE.Mesh[]=[];
+  private readonly clouds:MarchingCubes[]=[];
 
   constructor(scene:THREE.Scene,private readonly groundMaterial:THREE.MeshStandardMaterial){
     scene.add(this.group,this.hemi,this.sun);
@@ -73,11 +74,20 @@ export class Environment {
     this.precipitation.geometry.attributes.position.needsUpdate=true;
   }
   private createClouds(){
-    const cloudMaterial=new THREE.MeshStandardMaterial({color:'#e4edf2',transparent:true,opacity:.72,roughness:1,depthWrite:false});
-    for(let i=0;i<18;i++){
-      const cloud=new THREE.Mesh(new THREE.SphereGeometry(36+Math.random()*28,12,8),cloudMaterial);
-      cloud.scale.set(2.2,.45,1);cloud.position.set((Math.random()-0.5)*2600,380+Math.random()*180,(Math.random()-0.5)*2600);
-      cloud.castShadow=false;this.clouds.push(cloud);this.group.add(cloud);
+    const cloudMaterial=new THREE.MeshPhysicalMaterial({color:'#f2f5f8',roughness:.98,metalness:0,clearcoat:.04});
+    for(let i=0;i<12;i++){
+      const cloud=new MarchingCubes(24,cloudMaterial,false,false,7000);
+      cloud.isolation=80;
+      const puffs=7+Math.floor(Math.random()*5);
+      for(let puff=0;puff<puffs;puff++){
+        const x=.18+Math.random()*.64,y=.38+Math.random()*.3,z=.2+Math.random()*.6;
+        cloud.addBall(x,y,z,.42+Math.random()*.18,12);
+      }
+      cloud.update();
+      cloud.scale.set(220+Math.random()*220,62+Math.random()*35,125+Math.random()*95);
+      cloud.position.set((Math.random()-.5)*3000,510+Math.random()*220,(Math.random()-.5)*3000);
+      cloud.rotation.y=(Math.random()-.5)*.2;
+      cloud.castShadow=false;cloud.receiveShadow=false;this.clouds.push(cloud);this.group.add(cloud);
     }
   }
   private createPrecipitation(){

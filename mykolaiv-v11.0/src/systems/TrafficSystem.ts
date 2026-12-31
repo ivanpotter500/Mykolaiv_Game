@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type {CityData,Point2,RoadData} from '../world/types';
 
-type Route={points:Point2[];cumulative:number[];length:number;width:number;highway:string};
+type Route={points:Point2[];cumulative:number[];length:number;width:number;highway:string;elevation:number};
 type MovingEntity={route:Route;distance:number;direction:1|-1;speed:number;side:number};
 
 const VEHICLE_COUNT=120;
@@ -12,7 +12,8 @@ function makeRoute(road:RoadData):Route|null {
   const cumulative=[0];
   for(let i=1;i<road.points.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(road.points[i].x-road.points[i-1].x,road.points[i].y-road.points[i-1].y));
   const length=cumulative[cumulative.length-1];
-  return length>24?{points:road.points,cumulative,length,width:road.width,highway:road.highway}:null;
+  const elevation=road.bridge?(road.bridgeHeight||5.2):Math.max(0,(road.layer||0)*3);
+  return length>24?{points:road.points,cumulative,length,width:road.width,highway:road.highway,elevation}:null;
 }
 
 function sampleRoute(route:Route,entity:MovingEntity){
@@ -25,7 +26,7 @@ function sampleRoute(route:Route,entity:MovingEntity){
   const t=segmentLength?(distance-segmentStart)/segmentLength:0;
   const angle=Math.atan2(b.y-a.y,b.x-a.x)+(entity.direction<0?Math.PI:0);
   const nx=-Math.sin(angle),ny=Math.cos(angle);
-  return {x:a.x+(b.x-a.x)*t+nx*entity.side,z:a.y+(b.y-a.y)*t+ny*entity.side,angle};
+  return {x:a.x+(b.x-a.x)*t+nx*entity.side,z:a.y+(b.y-a.y)*t+ny*entity.side,y:route.elevation,angle};
 }
 
 function chooseRoute(routes:Route[]):Route {
@@ -98,12 +99,12 @@ export class TrafficSystem {
       if(vehicle.distance>=vehicle.route.length){vehicle.distance=vehicle.route.length-(vehicle.distance-vehicle.route.length);vehicle.direction=-1;}
       else if(vehicle.distance<0){vehicle.distance=-vehicle.distance;vehicle.direction=1;}
       const p=sampleRoute(vehicle.route,vehicle),heading=-p.angle;
-      this.dummy.position.set(p.x,.72,p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(1,1,1);this.dummy.updateMatrix();
+      this.dummy.position.set(p.x,p.y+.72,p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(1,1,1);this.dummy.updateMatrix();
       this.carBodies.setMatrixAt(i,this.dummy.matrix);
-      this.dummy.position.y=1.35;this.dummy.updateMatrix();this.carCabins.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.y=p.y+1.35;this.dummy.updateMatrix();this.carCabins.setMatrixAt(i,this.dummy.matrix);
       let wheel=0;
       for(const x of [-.95,.95])for(const z of [-.78,.78]){
-        this.dummy.position.set(p.x+Math.cos(p.angle)*x-Math.sin(p.angle)*z,.3,p.z+Math.sin(p.angle)*x+Math.cos(p.angle)*z);
+        this.dummy.position.set(p.x+Math.cos(p.angle)*x-Math.sin(p.angle)*z,p.y+.3,p.z+Math.sin(p.angle)*x+Math.cos(p.angle)*z);
         this.dummy.rotation.set(0,heading,Math.PI/2);this.dummy.updateMatrix();this.carWheels.setMatrixAt(i*4+wheel++,this.dummy.matrix);
       }
     }
@@ -113,9 +114,9 @@ export class TrafficSystem {
       if(person.distance>=person.route.length){person.distance=person.route.length-(person.distance-person.route.length);person.direction=-1;}
       else if(person.distance<0){person.distance=-person.distance;person.direction=1;}
       const p=sampleRoute(person.route,person),heading=-p.angle;
-      this.dummy.position.set(p.x,.64,p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(1,1,1);this.dummy.updateMatrix();
+      this.dummy.position.set(p.x,p.y+.64,p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(1,1,1);this.dummy.updateMatrix();
       this.pedestrianBodies.setMatrixAt(i,this.dummy.matrix);
-      this.dummy.position.y=1.3;this.dummy.updateMatrix();this.pedestrianHeads.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.y=p.y+1.3;this.dummy.updateMatrix();this.pedestrianHeads.setMatrixAt(i,this.dummy.matrix);
     }
     this.carBodies.instanceMatrix.needsUpdate=this.carCabins.instanceMatrix.needsUpdate=this.carWheels.instanceMatrix.needsUpdate=true;
     this.pedestrianBodies.instanceMatrix.needsUpdate=this.pedestrianHeads.instanceMatrix.needsUpdate=true;
