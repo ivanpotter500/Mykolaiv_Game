@@ -36,6 +36,9 @@ export class PlayerController {
   private carX=0;private carZ=0;private carAngle=0;private carSpeed=0;
   private carY=0;
   private personX=0;private personZ=0;private personAngle=0;
+  private reverseFacing=false;
+  private previousDown=false;
+  private previousUp=false;
   private personY=0;
   private swimming=false;
   private drowning=false;
@@ -92,11 +95,11 @@ export class PlayerController {
     const shoulders=new THREE.Mesh(new THREE.CapsuleGeometry(.26,.38,6,10),shirt);
     shoulders.position.set(0,1.23,0);shoulders.rotation.z=Math.PI/2;shoulders.scale.set(1,.72,1);shoulders.castShadow=true;this.person.add(shoulders);
     const collar=new THREE.Mesh(new THREE.BoxGeometry(.16,.055,.42),new THREE.MeshStandardMaterial({color:'#d5ebf3',roughness:.75}));
-    collar.position.set(.19,1.32,0);collar.rotation.z=-.12;collar.castShadow=true;this.person.add(collar);
+    collar.position.set(0,1.32,.19);collar.rotation.x=.12;collar.castShadow=true;this.person.add(collar);
     const belt=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.09,16),new THREE.MeshStandardMaterial({color:'#3b3028',roughness:.95}));
     belt.position.y=.62;belt.scale.z=.72;belt.castShadow=true;this.person.add(belt);
     const beltBuckle=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.06),new THREE.MeshStandardMaterial({color:'#b79a55',roughness:.55,metalness:.3}));
-    beltBuckle.position.set(.34,.62,0);beltBuckle.castShadow=true;this.person.add(beltBuckle);
+    beltBuckle.position.set(0,.62,.34);beltBuckle.castShadow=true;this.person.add(beltBuckle);
 
     const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.16,10),skin);
     neck.position.y=1.43;neck.castShadow=true;this.person.add(neck);
@@ -104,28 +107,28 @@ export class PlayerController {
     head.position.y=1.68;head.scale.set(.88,1.05,.9);head.castShadow=true;this.person.add(head);
     for(const side of [-1,1]){
       const ear=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),skin);
-      ear.position.set(.02,1.68,side*.215);ear.scale.set(.55,1,.7);ear.castShadow=true;this.person.add(ear);
+      ear.position.set(side*.215,1.68,.02);ear.scale.set(.55,1,.7);ear.castShadow=true;this.person.add(ear);
     }
     const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.235,16,8,0,Math.PI*2,0,Math.PI*.48),hair);
     hairCap.position.set(0,1.76,.015);hairCap.scale.set(.9,1,.92);hairCap.castShadow=true;this.person.add(hairCap);
     const sideburnMaterial=new THREE.MeshStandardMaterial({color:'#2d241e',roughness:.95});
     for(const side of [-1,1]){
-      const sideburn=new THREE.Mesh(new THREE.BoxGeometry(.08,.18,.055),sideburnMaterial);
-      sideburn.position.set(.02,1.65,side*.205);sideburn.castShadow=true;this.person.add(sideburn);
+      const sideburn=new THREE.Mesh(new THREE.BoxGeometry(.055,.18,.08),sideburnMaterial);
+      sideburn.position.set(side*.205,1.65,.02);sideburn.castShadow=true;this.person.add(sideburn);
     }
     for(const side of [-1,1]){
       const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshStandardMaterial({color:'#25313b',roughness:.7}));
-      eye.position.set(.205,1.70,side*.082);eye.scale.z=.45;eye.castShadow=false;this.person.add(eye);
+      eye.position.set(side*.082,1.70,.205);eye.scale.z=.45;eye.castShadow=false;this.person.add(eye);
       const brow=new THREE.Mesh(new THREE.BoxGeometry(.055,.012,.018),hair);
-      brow.position.set(.214,1.755,side*.082);brow.rotation.y=side*.08;brow.castShadow=false;this.person.add(brow);
+      brow.position.set(side*.082,1.755,.214);brow.rotation.y=side*.08;brow.castShadow=false;this.person.add(brow);
     }
     const nose=new THREE.Mesh(new THREE.ConeGeometry(.035,.09,6),skin);
-    nose.position.set(.21,1.67,0);nose.rotation.z=-Math.PI/2;nose.castShadow=true;this.person.add(nose);
+    nose.position.set(0,1.67,.21);nose.rotation.x=Math.PI/2;nose.castShadow=true;this.person.add(nose);
     const mouth=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,.018),new THREE.MeshStandardMaterial({color:'#8b554b',roughness:.9}));
-    mouth.position.set(.217,1.57,0);mouth.castShadow=false;this.person.add(mouth);
+    mouth.position.set(0,1.57,.217);mouth.castShadow=false;this.person.add(mouth);
 
     for(const [limb,side] of [[this.leftArm,-1],[this.rightArm,1]] as const){
-      limb.position.set(0,1.18,side*.43);
+      limb.position.set(side*.43,1.18,0);
       const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.18,3,6),shirt);
       sleeve.position.y=-.11;sleeve.castShadow=true;limb.add(sleeve);
       const elbow=new THREE.Mesh(new THREE.SphereGeometry(.095,8,6),shirt);
@@ -140,7 +143,7 @@ export class PlayerController {
       this.person.add(limb);
     }
     for(const [limb,side] of [[this.leftLeg,-1],[this.rightLeg,1]] as const){
-      limb.position.set(0,.72,side*.19);
+      limb.position.set(side*.19,.72,0);
       const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.34,4,8),pants);
       thigh.position.y=-.16;thigh.castShadow=true;limb.add(thigh);
       const shinGroup=side===-1?this.leftShin:this.rightShin;
@@ -148,7 +151,7 @@ export class PlayerController {
       const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.34,4,8),pants);
       shin.position.y=-.18;shin.castShadow=true;shinGroup.add(shin);
       const shoe=new THREE.Mesh(new THREE.BoxGeometry(.25,.14,.42),shoes);
-      shoe.position.set(.10,-.38,.02);shoe.castShadow=true;shinGroup.add(shoe);
+      shoe.position.set(0,-.38,.11);shoe.castShadow=true;shinGroup.add(shoe);
       limb.add(shinGroup);
       this.person.add(limb);
     }
@@ -174,6 +177,7 @@ export class PlayerController {
     this.personX=spawn.x-Math.sin(spawn.angle)*2.5;
     this.personZ=spawn.y+Math.cos(spawn.angle)*2.5;this.personAngle=spawn.angle;this.personY=spawn.height;
     this.swimming=false;this.drowning=false;this.breathSeconds=12;
+    this.reverseFacing=false;this.previousDown=false;this.previousUp=false;
     this.inCar=true;this.syncVisuals();
   }
 
@@ -192,7 +196,7 @@ export class PlayerController {
     this.syncVisuals();
   }
   get activePosition(){return this.activePositionValue.set(this.inCar?this.carX:this.personX,this.inCar?this.carY:this.personY,this.inCar?this.carZ:this.personZ);}
-  get activeHeading(){return this.inCar?this.carAngle:this.personAngle;}
+  get activeHeading(){return this.inCar?this.carAngle:this.personAngle+(this.reverseFacing?Math.PI:0);}
 
   toggleVehicle():boolean {
     if(!this.city)return false;
@@ -216,6 +220,7 @@ export class PlayerController {
     this.carY=p.height;
     this.personX=p.x-Math.sin(p.angle)*2.5;this.personZ=p.y+Math.cos(p.angle)*2.5;this.personAngle=p.angle;
     this.personY=p.height;this.swimming=false;this.drowning=false;this.breathSeconds=12;
+    this.reverseFacing=false;this.previousDown=false;this.previousUp=false;
     this.syncVisuals();
   }
 
@@ -248,6 +253,10 @@ export class PlayerController {
       const inWater=this.findWaterAt(this.personX,this.personZ)!==null;
       if(left)this.personAngle-=(inWater?2.1:3.2)*dt;
       if(right)this.personAngle+=(inWater?2.1:3.2)*dt;
+      if(down&&!this.previousDown)this.reverseFacing=true;
+      if(up&&!this.previousUp)this.reverseFacing=false;
+      this.previousDown=down;
+      this.previousUp=up;
       const move=(up?1:0)-(down?.6:0);
       const speed=inWater?(sprint?5.8:3.4):(sprint?12:6.5);
       if(move){
@@ -341,27 +350,28 @@ export class PlayerController {
   private syncVisuals(){
     this.car.position.set(this.carX,this.carY,this.carZ);this.car.rotation.y=-this.carAngle;
     this.person.position.set(this.personX,this.personY,this.personZ);
-    this.person.rotation.set(0,-this.personAngle,0);
+    const visualHeading=this.personAngle+(this.reverseFacing?Math.PI:0);
+    this.person.rotation.set(0,Math.PI/2-visualHeading,0);
     this.person.visible=!this.inCar&&!this.firstPerson;
     this.car.visible=true;
     const moving=!this.inCar&&(this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.keys.has('KeyA')||this.keys.has('ArrowLeft')||this.keys.has('KeyD')||this.keys.has('ArrowRight'));
     const gait=moving?Math.sin(this.walkClock)*.62:0;
     const breathing=Math.sin(performance.now()*0.002)*.018;
-    this.leftLeg.rotation.set(0,0,gait);
-    this.rightLeg.rotation.set(0,0,-gait);
-    this.leftArm.rotation.set(0,0,-gait*.72);
-    this.rightArm.rotation.set(0,0,gait*.72);
+    this.leftLeg.rotation.set(gait,0,0);
+    this.rightLeg.rotation.set(-gait,0,0);
+    this.leftArm.rotation.set(-gait*.72,0,0);
+    this.rightArm.rotation.set(gait*.72,0,0);
     this.leftLeg.position.y=.72+breathing*.15;
     this.rightLeg.position.y=.72+breathing*.15;
-    this.leftForearm.rotation.z=-Math.max(0,gait)*.38;
-    this.rightForearm.rotation.z=-Math.max(0,-gait)*.38;
-    this.leftShin.rotation.z=-Math.abs(gait)*.28;
-    this.rightShin.rotation.z=-Math.abs(gait)*.28;
+    this.leftForearm.rotation.x=-Math.max(0,gait)*.38;
+    this.rightForearm.rotation.x=-Math.max(0,-gait)*.38;
+    this.leftShin.rotation.x=-Math.abs(gait)*.28;
+    this.rightShin.rotation.x=-Math.abs(gait)*.28;
     if(this.swimming){
-      this.leftArm.rotation.set(0,0,-1.15);this.rightArm.rotation.set(0,0,1.15);
-      this.leftLeg.rotation.set(0,0,.55);this.rightLeg.rotation.set(0,0,-.55);
-      this.leftForearm.rotation.set(0,0,-1.1);this.rightForearm.rotation.set(0,0,-1.1);
-      this.leftShin.rotation.set(0,0,.25);this.rightShin.rotation.set(0,0,.25);
+      this.leftArm.rotation.set(-1.15,0,0);this.rightArm.rotation.set(-1.15,0,0);
+      this.leftLeg.rotation.set(.55,0,0);this.rightLeg.rotation.set(.55,0,0);
+      this.leftForearm.rotation.set(-1.1,0,0);this.rightForearm.rotation.set(-1.1,0,0);
+      this.leftShin.rotation.set(.25,0,0);this.rightShin.rotation.set(.25,0,0);
       this.person.rotation.z=-.12;
     }else{
       this.person.rotation.z=0;
