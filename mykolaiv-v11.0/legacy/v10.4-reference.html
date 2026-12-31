@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Миколаїв: доставка 3D — v10.4</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;overflow:hidden;font:15px system-ui,sans-serif;color:#fff;background:#0f172a;touch-action:none}
+  canvas#gl{display:block;width:100vw;height:100vh}
+  [hidden]{display:none!important}
+  #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:radial-gradient(circle at center,#1e3a5f,#091322);z-index:30}
+  h1{margin:0;color:#ffd700;font-size:28px}
+  .badge{font-size:13px;background:#ef4444;color:#fff;padding:3px 9px;border-radius:12px;vertical-align:middle}
+  button,label.f{font:inherit;padding:12px 20px;border-radius:10px;border:0;cursor:pointer;min-width:280px}
+  #cont{background:#22c55e;color:#052e16;font-weight:700}
+  #go{background:#ffd700;color:#000;font-weight:700;font-size:16px}
+  label.f{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);display:inline-block}
+  #status{font-size:14px;color:#93c5fd;min-height:20px;max-width:520px}
+  .box{position:fixed;background:rgba(10,18,28,.85);backdrop-filter:blur(4px);padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.15)}
+  #task{top:10px;left:10px;max-width:calc(100vw - 120px);font-weight:600;color:#fde047;z-index:10}
+  #fpsBox{top:10px;right:10px;font-weight:700;font-size:13px;color:#4ade80;z-index:10}
+  #envBar{top:54px;left:10px;font-size:13px;color:#e2e8f0;z-index:10;display:flex;gap:10px;align-items:center}
+  #info{top:98px;left:10px;white-space:pre-wrap;max-width:min(360px,90vw);font-size:13px;border-left:3px solid #38bdf8;z-index:10}
+  .top-btn{position:fixed;right:10px;background:rgba(10,18,28,.85);color:#fff;padding:7px 12px;min-width:auto;font-size:13px;border:1px solid rgba(255,255,255,.2);z-index:10}
+  #save{top:54px}#camBtn{top:94px}#mapBtn{top:134px}#envBtn{top:174px}#sndBtn{top:214px}#menuBtn{top:374px}
+  #map{position:fixed;right:10px;bottom:10px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:#0f172a;cursor:pointer;z-index:10}
+  #pad{position:fixed;left:10px;bottom:26px;display:grid;grid-template-columns:repeat(3,54px);gap:6px;z-index:10}
+  #pad button{height:50px;min-width:auto;padding:0;background:rgba(10,18,28,.75);color:#fff;font-size:18px;border:1px solid rgba(255,255,255,.15)}
+  #osm{position:fixed;left:10px;bottom:4px;font-size:11px;color:rgba(255,255,255,.75);z-index:25;pointer-events:none}
+  #targetPin{position:fixed;pointer-events:none;transform:translate(-50%,-50%);background:rgba(10,18,28,.88);padding:5px 10px;border-radius:20px;font-size:13px;font-weight:700;white-space:nowrap;border:2px solid #facc15;color:#fef08a;box-shadow:0 3px 12px rgba(0,0,0,.5);z-index:8}
+  #bigMapWrap{position:fixed;inset:0;background:#f2efe9;z-index:20}
+  #bigMap{display:block;width:100vw;height:100vh;cursor:crosshair}
+  #mapLegend{position:fixed;top:12px;left:12px;background:rgba(15,23,42,.92);color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;max-width:min(440px,85vw)}
+  #mapControls{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;gap:6px}
+  #mapControls button{min-width:44px;padding:8px 12px;background:rgba(15,23,42,.92);color:#fff;font-weight:700;border:1px solid rgba(255,255,255,.2)}
+  #tpModal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,.96);border:2px solid #38bdf8;border-radius:14px;padding:18px 22px;text-align:center;z-index:25;min-width:290px}
+  #tpModal h3{margin:0 0 8px;color:#ffd700;font-size:18px}
+  #tpModal p{margin:0 0 16px;font-size:14px;color:#cbd5e1}
+  #tpModal .row{display:flex;gap:10px;justify-content:center}
+  #tpModal button{min-width:110px;padding:9px 14px;font-weight:700}
+  #tpYes{background:#22c55e;color:#052e16}#tpNo{background:#475569;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="menu">
+  <h1>Миколаїв: доставка <span class="badge">3D v10.4</span></h1>
+  <div>Миколаїв у 3D: місцевий транспорт, жовте авто доставки, трафік, реклама, погода та міські звуки.</div>
+  <button id="go" hidden onclick="Game.startNew()">▶ ЗАПУСТИТИ 3D ГРУ</button>
+  <button id="cont" hidden onclick="Game.continueSaved()">▶ Продовжити зі збереження</button>
+  <label class="f">📂 Вибрати файл карти (mykolaiv-map.json)<input id="file" type="file" accept=".json" hidden onchange="Game.onFile(this)"></label>
+  <div id="status">Готово до вибору файлу mykolaiv-map.json</div>
+  <small style="color:#94a3b8">W A S D: рух · H: гудок · M: карта + телепорт · T: сезон · P: погода · C: камера · F: авто/пішки · E: інфо · R: на дорогу</small>
+</div>
+<div id="hud" hidden>
+  <div class="box" id="task"></div>
+  <div class="box" id="fpsBox">FPS: 60</div>
+  <div class="box" id="envBar"></div>
+  <div class="box" id="info" hidden></div>
+  <div id="targetPin" hidden>📍 0 м</div>
+  <button class="top-btn" id="save" onclick="Game.save(false)">💾 Зберегти</button>
+  <button class="top-btn" id="camBtn" onclick="Game.nextCam()">🎥 Камера (C)</button>
+  <button class="top-btn" id="mapBtn" onclick="BigMap.toggle()">🗺️ Карта (M)</button>
+  <button class="top-btn" id="envBtn" onclick="Env.cycleAll()">🌦️ Погода/Час</button>
+  <button class="top-btn" id="sndBtn" onclick="Sound.toggle()">🔊 Звук: ВКЛ</button>
+  <button class="top-btn" id="radioBtn" style="top:294px" onclick="Sound.radioToggle()">📻 Радіо: ВИМК</button>
+  <button class="top-btn" id="radioNextBtn" style="top:334px" onclick="Sound.radioNext()">⏭ Станція</button>
+  <button class="top-btn" id="menuBtn" onclick="Game.openMenu()">☰ Меню</button>
+  <canvas id="map" width="180" height="180" onclick="BigMap.toggle()"></canvas>
+  <div id="pad">
+    <button data-k="KeyF" id="btnF">🚗</button><button data-k="KeyW">▲</button><button data-k="KeyE">ℹ️</button>
+    <button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button>
+  </div>
+</div>
+<div id="bigMapWrap" hidden>
+  <canvas id="bigMap"></canvas>
+  <div id="mapLegend"></div>
+  <div id="mapControls">
+    <button onclick="BigMap.toggle()">✕ Закрити (M)</button>
+    <button onclick="BigMap.zoomBy(1.35)">+</button>
+    <button onclick="BigMap.zoomBy(0.74)">−</button>
+    <button onclick="BigMap.centerOnPlayer()">🎯 Я</button>
+  </div>
+  <div id="tpModal" hidden>
+    <h3>Переміщення по карті</h3>
+    <p id="tpText">Перемістити гравця у цю точку Миколаєва?</p>
+    <div class="row">
+      <button id="tpYes" onclick="BigMap.confirmTeleport()">Так, перемістити</button>
+      <button id="tpNo" onclick="BigMap.cancelTeleport()">Скасувати</button>
+    </div>
+  </div>
+</div>
+<div id="osm">© OpenStreetMap contributors</div>
+<script>
+const c3 = (r, g, b) => new Array(r, g, b, 1.0);
+const c4 = (r, g, b, a) => new Array(r, g, b, a);
+const v3 = (x, y, z) => new Array(x, y, z);
+
+const Storage = {
+  open() {
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('timeout')), 1200);
+      const r = indexedDB.open('MykolaivV91', 1);
+      r.onupgradeneeded = e => e.target.result.createObjectStore('kv');
+      r.onsuccess = () => { clearTimeout(t); res(r.result); };
+      r.onerror = () => { clearTimeout(t); rej(r.error); };
+    });
+  },
+  async set(k, v) { const db = await this.open(); db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); },
+  async get(k) { const db = await this.open(); return new Promise(res => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); }
+};
+
+const Sound = {
+  ctx: null, enabled: true, engOsc: null, engGain: null, ambientSource: null, ambientGain: null, ambientFilter: null, radioSource: null, radioGain: null, radioFilter: null, radioOn: false, radioIndex: 0, radioStations: ['FM 101.0 · Міський ефір', 'FM 102.3 · Ретро', 'FM 103.5 · Новини'],
+  init() {
+    if (this.ctx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.engOsc = this.ctx.createOscillator();
+      this.engGain = this.ctx.createGain();
+      this.engOsc.type = 'sawtooth';
+      this.engOsc.frequency.value = 55;
+      this.engGain.gain.value = 0.0;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 180;
+      this.engOsc.connect(filter); filter.connect(this.engGain); this.engGain.connect(this.ctx.destination);
+      this.engOsc.start();
+      const noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+      const noiseData = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.22;
+      this.ambientSource = this.ctx.createBufferSource(); this.ambientSource.buffer = noiseBuffer; this.ambientSource.loop = true;
+      this.ambientFilter = this.ctx.createBiquadFilter(); this.ambientFilter.type = 'lowpass'; this.ambientFilter.frequency.value = 620;
+      this.ambientGain = this.ctx.createGain(); this.ambientGain.gain.value = 0;
+      this.ambientSource.connect(this.ambientFilter); this.ambientFilter.connect(this.ambientGain); this.ambientGain.connect(this.ctx.destination); this.ambientSource.start();
+      this.radioSource = this.ctx.createBufferSource(); this.radioSource.buffer = noiseBuffer; this.radioSource.loop = true;
+      this.radioFilter = this.ctx.createBiquadFilter(); this.radioFilter.type = 'bandpass'; this.radioFilter.frequency.value = 1100; this.radioFilter.Q.value = 0.7;
+      this.radioGain = this.ctx.createGain(); this.radioGain.gain.value = 0;
+      this.radioSource.connect(this.radioFilter); this.radioFilter.connect(this.radioGain); this.radioGain.connect(this.ctx.destination); this.radioSource.start();
+    } catch (e) {}
+  },
+  toggle() {
+    this.enabled = !this.enabled;
+    document.getElementById('sndBtn').textContent = this.enabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВИМК';
+    if (!this.enabled) {
+      if (this.engGain) this.engGain.gain.value = 0;
+      if (this.ambientGain) this.ambientGain.gain.value = 0;
+      if (this.radioGain) this.radioGain.gain.value = 0;
+    } else if (this.radioOn && this.radioGain) this.radioGain.gain.setTargetAtTime(0.012, this.ctx.currentTime, 0.2);
+  },
+  updateAmbient(speed, inCar) {
+    if (!this.ctx || !this.enabled || !this.ambientGain) return;
+    const level = inCar ? 0.012 + Math.min(0.012, Math.abs(speed) * 0.0004) : 0.022;
+    this.ambientGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.5);
+  },
+  radioToggle() {
+    this.init(); this.radioOn = !this.radioOn;
+    const btn = document.getElementById('radioBtn');
+    if (btn) btn.textContent = this.radioOn ? '📻 ' + this.radioStations[this.radioIndex] : '📻 Радіо: ВИМК';
+    if (this.radioGain && this.enabled) this.radioGain.gain.setTargetAtTime(this.radioOn ? 0.012 : 0, this.ctx.currentTime, 0.15);
+  },
+  radioNext() {
+    this.radioIndex = (this.radioIndex + 1) % this.radioStations.length;
+    const btn = document.getElementById('radioBtn');
+    if (this.radioOn && btn) btn.textContent = '📻 ' + this.radioStations[this.radioIndex];
+    if (this.radioFilter) this.radioFilter.frequency.setTargetAtTime([850, 1350, 1900][this.radioIndex], this.ctx.currentTime, 0.15);
+  },
+  updateEngine(speed, inCar, inWater) {
+    if (!this.ctx || !this.enabled || !this.engGain) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (!inCar || inWater) { this.engGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); return; }
+    const spd = Math.abs(speed);
+    this.engOsc.frequency.setTargetAtTime(48 + spd * 3.8, this.ctx.currentTime, 0.08);
+    this.engGain.gain.setTargetAtTime(0.02 + Math.min(0.06, spd * 0.002), this.ctx.currentTime, 0.08);
+  },
+  beep(freq, dur, type, vol) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+    osc.type = type || 'sine'; osc.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(); osc.stop(this.ctx.currentTime + dur);
+  },
+  horn() { this.beep(310, 0.28, 'sawtooth', 0.09); setTimeout(() => this.beep(390, 0.32, 'sawtooth', 0.08), 60); },
+  pickup() { this.beep(520, 0.12, 'triangle', 0.1); setTimeout(() => this.beep(780, 0.18, 'triangle', 0.1), 110); },
+  deliver() { this.beep(580, 0.12, 'sine', 0.12); setTimeout(() => this.beep(740, 0.12, 'sine', 0.12), 100); setTimeout(() => this.beep(980, 0.25, 'sine', 0.14), 200); },
+  splash() { this.beep(140, 0.35, 'triangle', 0.12); }
+};
+
+const Mat4 = {
+persp(fov, asp, near, far) {
+const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+},
+lookAt(ex, ey, ez, tx, ty, tz) {
+let zx = ex - tx, zy = ey - ty, zz = ez - tz;
+let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+let xx = zz, xy = 0, xz = -zx;
+l = Math.hypot(xx, xy, xz) || 1; xx /= l; xz /= l;
+const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, -(xx * ex + xy * ey + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1]);
+},
+mul(a, b) {
+const o = new Float32Array(16);
+for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) o[j * 4 + i] = a[i] * b[j * 4] + a[4 + i] * b[j * 4 + 1] + a[8 + i] * b[j * 4 + 2] + a[12 + i] * b[j * 4 + 3];
+return o;
+}
+};
+const Env = {
+timeOfDay: 11.5, daySpeed: 0.12,
+seasons: new Array('summer', 'autumn', 'winter', 'spring'),
+seasonNames: { summer: '☀️ Літо', autumn: '🍂 Осінь', winter: '❄️ Зима', spring: '🌸 Весна' },
+seasonIdx: 0,
+weathers: new Array('clear', 'rain', 'snow', 'fog'),
+weatherNames: { clear: 'Ясно', rain: '🌧️ Дощ', snow: '🌨️ Сніг', fog: '🌫️ Туман' },
+weatherIdx: 0,
+particles: new Array(), clouds: new Array(),
+init() {
+this.particles = new Array();
+for (let i = 0; i < 200; i++) this.particles.push({ dx: (Math.random() - 0.5) * 75, y: Math.random() * 28, dz: (Math.random() - 0.5) * 75 });
+this.clouds = new Array();
+for (let i = 0; i < 26; i++) this.clouds.push({ x: (Math.random() - 0.5) * 1800, y: 125 + Math.random() * 45, z: (Math.random() - 0.5) * 1800, w: 45 + Math.random() * 65, d: 30 + Math.random() * 45, spd: 3 + Math.random() * 4 });
+},
+get season() { return this.seasons[this.seasonIdx]; },
+get weather() { return this.weathers[this.weatherIdx]; },
+nextSeason() {
+this.seasonIdx = (this.seasonIdx + 1) % this.seasons.length;
+if (this.season === 'winter' && this.weather === 'rain') this.weatherIdx = 2;
+if (this.season !== 'winter' && this.weather === 'snow') this.weatherIdx = 1;
+if (World.loaded) GL3D.buildCityMesh(World);
+},
+nextWeather() { this.weatherIdx = (this.weatherIdx + 1) % this.weathers.length; },
+cycleAll() { this.timeOfDay = (this.timeOfDay + 5) % 24; this.nextWeather(); if (Math.random() < 0.45) this.nextSeason(); },
+step(dt, ref) {
+this.timeOfDay = (this.timeOfDay + this.daySpeed * dt) % 24;
+const w = this.weather;
+if (w === 'rain' || w === 'snow') {
+const fallSpd = w === 'rain' ? 26 : 5.5;
+for (const p of this.particles) { p.y -= fallSpd * dt; if (w === 'snow') p.dx += Math.sin(performance.now() / 400 + p.dz) * 0.8 * dt; if (p.y < 0) p.y = 26 + Math.random() * 4; }
+}
+for (const cl of this.clouds) {
+cl.x += cl.spd * dt;
+if (ref && cl.x - ref.x > 950) cl.x = ref.x - 950;
+if (ref && Math.abs(cl.z - ref.y) > 950) cl.z = ref.y + (Math.random() - 0.5) * 1600;
+}
+const hh = String(Math.floor(this.timeOfDay)).padStart(2, '0'), mm = String(Math.floor((this.timeOfDay % 1) * 60)).padStart(2, '0');
+const phase = this.timeOfDay >= 6 && this.timeOfDay < 18 ? 'День' : (this.timeOfDay >= 18 && this.timeOfDay < 21 ? 'Вечір' : 'Ніч');
+document.getElementById('envBar').textContent = `🕒 ${hh}:${mm} (${phase}) · ${this.seasonNames[this.season]} · ${this.weatherNames[w]}`;
+},
+getLighting() {
+const h = this.timeOfDay;
+let sun = Math.max(0, Math.sin(((h - 5.5) / 13) * Math.PI));
+if (h < 5.5 || h > 18.5) sun = 0.08;
+const isNight = sun < 0.35;
+let sky = v3(0.18 + sun * 0.38, 0.28 + sun * 0.48, 0.43 + sun * 0.50);
+if (this.weather === 'rain' || this.weather === 'fog') sky = v3(sky[0] * 0.68, sky[1] * 0.70, sky[2] * 0.74);
+const sunAngle = ((h - 6) / 12) * Math.PI;
+const sunDir = v3(Math.cos(sunAngle) * 0.7, Math.max(0.25, Math.sin(sunAngle)), 0.4);
+return { sun, isNight, sky, sunDir, fogStart: this.weather === 'fog' ? 60 : (this.weather === 'rain' ? 160 : 290), fogEnd: this.weather === 'fog' ? 230 : (this.weather === 'rain' ? 460 : 780) };
+}
+};
+const GL3D = {
+gl: null, prog: null, texDayFacade: null, texNightFacade: null, texHistFacade: null, texWater: null, texWhite: null, lastMVP: null,
+init(canvas) {
+const gl = canvas.getContext('webgl', { antialias: true });
+this.gl = gl;
+const vs = `attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUV; attribute vec4 aCol; uniform mat4 uMVP; varying vec3 vNorm; varying vec2 vUV; varying vec4 vCol; varying float vDist; void main() { vec4 p = uMVP * vec4(aPos, 1.0); gl_Position = p; vNorm = aNorm; vUV = aUV; vCol = aCol; vDist = p.w; }`;
+const fs = `precision mediump float; varying vec3 vNorm; varying vec2 vUV; varying vec4 vCol; varying float vDist; uniform sampler2D uTex; uniform vec3 uSunDir; uniform vec3 uSkyCol; uniform float uAmbient; uniform float uFogStart; uniform float uFogEnd; uniform float uUnlit; void main() { float diff = uUnlit > 0.5 ? 1.0 : (max(dot(normalize(vNorm), normalize(uSunDir)), 0.0) * (1.0 - uAmbient) + uAmbient); vec4 tex = texture2D(uTex, vUV); vec3 col = vCol.rgb * tex.rgb * diff; float fog = uUnlit > 0.5 ? 0.0 : clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0); col = mix(col, uSkyCol, fog); gl_FragColor = vec4(col, vCol.a); }`;
+const comp = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+const p = gl.createProgram();
+gl.attachShader(p, comp(gl.VERTEX_SHADER, vs));
+gl.attachShader(p, comp(gl.FRAGMENT_SHADER, fs));
+gl.linkProgram(p); gl.useProgram(p);
+this.prog = p;
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+this.texWhite = this.makeTex(2, 2, c => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 2, 2); });
+this.texWater = this.makeTex(64, 64, c => {
+c.fillStyle = '#0ea5e9'; c.fillRect(0, 0, 64, 64);
+c.fillStyle = 'rgba(255,255,255,0.28)';
+c.fillRect(4, 12, 22, 2); c.fillRect(34, 28, 24, 2); c.fillRect(10, 48, 20, 2); c.fillRect(2, 39, 18, 1); c.fillRect(42, 6, 17, 1);
+c.fillStyle = 'rgba(2,132,199,0.32)';
+c.fillRect(0, 20, 64, 8); c.fillRect(0, 52, 64, 8);
+});
+this.texDayFacade = this.makeFacadeTex(false, false);
+this.texNightFacade = this.makeFacadeTex(true, false);
+this.texHistFacade = this.makeFacadeTex(false, true);
+},
+makeFacadeTex(night, historic) {
+return this.makeTex(128, 128, c => {
+c.fillStyle = historic ? '#e8dcc5' : '#dcd7ce';
+c.fillRect(0, 0, 128, 128);
+c.fillStyle = historic ? 'rgba(120,85,45,0.16)' : 'rgba(0,0,0,0.08)';
+for (let y = 0; y < 128; y += 32) c.fillRect(0, y, 128, historic ? 4 : 2);
+for (let y = 6; y < 128; y += 32) {
+for (let x = 8; x < 128; x += 32) {
+if (historic) { c.fillStyle = '#f8fafc'; c.fillRect(x - 2, y - 2, 20, 24); }
+c.fillStyle = '#1e293b'; c.fillRect(x, y, 16, 20);
+const lit = night ? ((x * 3 + y * 5) % 3 !== 0) : ((x + y) % 64 === 14);
+c.fillStyle = lit ? '#fde047' : '#334155';
+c.fillRect(x + 2, y + 2, 12, 16);
+}
+}
+});
+},
+makeTex(w, h, drawFn) {
+const gl = this.gl, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+drawFn(cv.getContext('2d'));
+const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+return t;
+},
+pushTri(v, p1, p2, p3, n, uv1, uv2, uv3, c, c2, c3) {
+const a1 = c[3] !== undefined ? c[3] : 1.0;
+const col2 = c2 || c, col3 = c3 || c;
+const a2 = col2[3] !== undefined ? col2[3] : a1;
+const a3 = col3[3] !== undefined ? col3[3] : a1;
+v.push(p1[0], p1[1], p1[2], n[0], n[1], n[2], uv1[0], uv1[1], c[0], c[1], c[2], a1);
+v.push(p2[0], p2[1], p2[2], n[0], n[1], n[2], uv2[0], uv2[1], col2[0], col2[1], col2[2], a2);
+v.push(p3[0], p3[1], p3[2], n[0], n[1], n[2], uv3[0], uv3[1], col3[0], col3[1], col3[2], a3);
+},
+pushQuad(v, p1, p2, p3, p4, n, uMax, vMax, c) {
+this.pushTri(v, p1, p2, p3, n, [0, vMax], [uMax, vMax], [uMax, 0], c);
+this.pushTri(v, p1, p3, p4, n, [0, vMax], [uMax, 0], [0, 0], c);
+},
+pushBox(v, x, y, z, w, h, d, ang, col) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const tr = (lx, ly, lz) => v3(x + lx * ca - lz * sa, y + ly, z + lx * sa + lz * ca);
+const hw = w / 2, hd = d / 2;
+const p = new Array(
+tr(-hw, 0, -hd), tr(hw, 0, -hd), tr(hw, h, -hd), tr(-hw, h, -hd),
+tr(-hw, 0, hd), tr(hw, 0, hd), tr(hw, h, hd), tr(-hw, h, hd)
+);
+this.pushQuad(v, p[0], p[1], p[2], p[3], v3(0, 0, -1), 1, 1, col);
+this.pushQuad(v, p[5], p[4], p[7], p[6], v3(0, 0, 1), 1, 1, col);
+this.pushQuad(v, p[4], p[0], p[3], p[7], v3(-1, 0, 0), 1, 1, col);
+this.pushQuad(v, p[1], p[5], p[6], p[2], v3(1, 0, 0), 1, 1, col);
+this.pushQuad(v, p[3], p[2], p[6], p[7], v3(0, 1, 0), 1, 1, col);
+},
+addTree(v, x, z, scale, season) {
+const s = scale || 1.0, up = v3(0, 1, 0);
+this.pushQuad(v, v3(x - 2.2 * s, 0.05, z - 2.2 * s), v3(x + 2.2 * s, 0.05, z - 2.2 * s), v3(x + 2.2 * s, 0.05, z + 2.2 * s), v3(x - 2.2 * s, 0.05, z + 2.2 * s), up, 1, 1, c3(0.10, 0.14, 0.11));
+this.pushBox(v, x, 0, z, 0.45 * s, 3.0 * s, 0.45 * s, 0, c3(0.36, 0.22, 0.12));
+let c1 = c3(0.12, 0.48, 0.18), c2 = c3(0.18, 0.60, 0.24);
+if (season === 'autumn') { c1 = c3(0.78, 0.36, 0.12); c2 = c3(0.88, 0.56, 0.15); }
+else if (season === 'winter') { c1 = c3(0.82, 0.88, 0.94); c2 = c3(0.94, 0.97, 1.0); }
+else if (season === 'spring') { c1 = c3(0.22, 0.62, 0.26); c2 = c3(0.92, 0.72, 0.82); }
+this.pushBox(v, x, 2.45 * s, z, 3.0 * s, 2.45 * s, 3.0 * s, 0.25, c1);
+this.pushBox(v, x - 1.05 * s, 3.25 * s, z + 0.35 * s, 2.25 * s, 2.15 * s, 2.3 * s, 0.72, c2);
+this.pushBox(v, x + 0.95 * s, 3.15 * s, z - 0.45 * s, 2.35 * s, 2.25 * s, 2.25 * s, 1.12, c1);
+this.pushBox(v, x + 0.10 * s, 4.45 * s, z + 0.05 * s, 1.9 * s, 1.75 * s, 1.9 * s, 0.45, c2);
+},
+addBush(v, x, z, season) {
+const col = season === 'winter' ? c3(0.88, 0.92, 0.96) : (season === 'autumn' ? c3(0.75, 0.45, 0.15) : c3(0.16, 0.55, 0.22));
+this.pushBox(v, x, 0, z, 1.5, 1.1, 1.5, 0.5, col);
+},
+triangulate(pts) {
+const res = new Array();
+if (pts.length < 3) return res;
+const poly = new Array();
+for (let i = 0; i < pts.length; i++) {
+const prev = poly[poly.length - 1];
+if (!prev || Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) > 1.5) poly.push(pts[i]);
+}
+if (poly.length > 3 && Math.hypot(poly[0].x - poly[poly.length - 1].x, poly[0].y - poly[poly.length - 1].y) < 2.0) poly.pop();
+if (poly.length < 3) return res;
+const idx = poly.map((_, i) => i);
+let area = 0;
+for (let i = 0; i < poly.length; i++) {
+const a = poly[i], b = poly[(i + 1) % poly.length];
+area += (b.x - a.x) * (b.y + a.y);
+}
+if (area > 0) idx.reverse();
+const inTri = (p, a, b, c) => {
+const c1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+const c2 = (c.x - b.x) * (p.y - b.y) - (c.y - b.y) * (p.x - b.x);
+const c3 = (a.x - c.x) * (p.y - c.y) - (a.y - c.y) * (p.x - c.x);
+return (c1 >= 0 && c2 >= 0 && c3 >= 0) || (c1 <= 0 && c2 <= 0 && c3 <= 0);
+};
+let guard = 0;
+while (idx.length > 3 && guard < 18000) {
+guard++;
+let earFound = false;
+for (let i = 0; i < idx.length; i++) {
+const i0 = idx[(i + idx.length - 1) % idx.length], i1 = idx[i], i2 = idx[(i + 1) % idx.length];
+const a = poly[i0], b = poly[i1], c = poly[i2];
+if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 1e-6) continue;
+let ok = true;
+for (let j = 0; j < idx.length; j++) {
+const k = idx[j];
+if (k === i0 || k === i1 || k === i2) continue;
+if (inTri(poly[k], a, b, c)) { ok = false; break; }
+}
+if (ok) { res.push(new Array(a, b, c)); idx.splice(i, 1); earFound = true; break; }
+}
+if (!earFound) break;
+}
+if (idx.length === 3) res.push(new Array(poly[idx[0]], poly[idx[1]], poly[idx[2]]));
+return res;
+},
+buildCityMesh(world) {
+const v = new Array();
+const waterVerts = new Array();
+const upNorm = v3(0, 1, 0);
+const uv0 = [0, 0];
+const season = Env.season;
+const groundCol = season === 'winter' ? c3(0.85, 0.89, 0.93) : (season === 'autumn' ? c3(0.35, 0.30, 0.21) : c3(0.22, 0.29, 0.24));
+this.pushQuad(v, v3(-4500, -0.05, -4500), v3(4500, -0.05, -4500), v3(4500, -0.05, 4500), v3(-4500, -0.05, 4500), upNorm, 1, 1, groundCol);
+const waterCol = season === 'winter' ? c3(0.68, 0.84, 0.94) : c3(0.85, 0.96, 1.0);
+for (const w of world.water) {
+if (w.isLine) {
+const halfRiver = w.riverWidth || 45;
+for (let i = 0; i < w.pts.length - 1; i++) {
+const a = w.pts[i], b = w.pts[i + 1];
+const dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz) || 1;
+const nx = -dz / l * halfRiver, nz = dx / l * halfRiver;
+this.pushQuad(waterVerts, v3(a.x - nx, 0.04, a.y - nz), v3(a.x + nx, 0.04, a.y + nz), v3(b.x + nx, 0.04, b.y + nz), v3(b.x - nx, 0.04, b.y - nz), upNorm, l / 18, 4, waterCol);
+}
+} else {
+const tris = this.triangulate(w.pts);
+for (const t of tris) {
+this.pushTri(waterVerts, v3(t[0].x, 0.04, t[0].y), v3(t[1].x, 0.04, t[1].y), v3(t[2].x, 0.04, t[2].y), upNorm, [t[0].x / 20, t[0].y / 20], [t[1].x / 20, t[1].y / 20], [t[2].x / 20, t[2].y / 20], waterCol);
+}
+}
+}
+const parkCol = season === 'winter' ? c3(0.88, 0.92, 0.96) : (season === 'autumn' ? c3(0.46, 0.36, 0.18) : c3(0.14, 0.44, 0.21));
+for (const pk of world.parks) {
+const tris = this.triangulate(pk.pts);
+for (const t of tris) this.pushTri(v, v3(t[0].x, 0.02, t[0].y), v3(t[1].x, 0.02, t[1].y), v3(t[2].x, 0.02, t[2].y), upNorm, uv0, uv0, uv0, parkCol);
+const areaW = pk.maxX - pk.minX, areaH = pk.maxY - pk.minY;
+if (areaW > 18 && areaH > 18) {
+const count = Math.min(35, Math.floor((areaW * areaH) / 650));
+for (let k = 0; k < count; k++) {
+const rx = pk.minX + ((k * 73) % 100) / 100 * areaW;
+const rz = pk.minY + ((k * 41) % 100) / 100 * areaH;
+if (Game.inPoly(rx, rz, pk.pts)) {
+if (k % 3 === 0) this.addBush(v, rx, rz, season);
+else this.addTree(v, rx, rz, 0.9 + (k % 3) * 0.25, season);
+}
+}
+}
+}
+world.lamps = new Array();
+const adColors = new Array(c3(0.95, 0.25, 0.25), c3(0.15, 0.55, 0.95), c3(0.95, 0.78, 0.12), c3(0.18, 0.75, 0.42));
+let roadIdx = 0;
+for (const r of world.roads) {
+roadIdx++;
+const col = r.isFoot ? c3(0.44, 0.47, 0.52) : (season === 'winter' ? c3(0.32, 0.36, 0.42) : c3(0.18, 0.20, 0.24));
+const hw = (r.width + (r.isBridge ? 2.5 : 0)) / 2;
+const totalLen = r.totalLen || 1;
+let accLen = 0;
+for (let i = 0; i < r.pts.length - 1; i++) {
+const a = r.pts[i], b = r.pts[i + 1];
+const dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz) || 1;
+const nx = -dz / l * hw, nz = dx / l * hw;
+const ang = Math.atan2(dz, dx);
+let y1 = r.isFoot ? 0.06 : 0.09;
+let y2 = y1;
+if (r.isBridge) {
+y1 = world.bridgeHeightAt(accLen, totalLen, a.x, a.y);
+y2 = world.bridgeHeightAt(accLen + l, totalLen, b.x, b.y);
+}
+this.pushQuad(v, v3(a.x - nx, y1, a.y - nz), v3(a.x + nx, y1, a.y + nz), v3(b.x + nx, y2, b.y + nz), v3(b.x - nx, y2, b.y - nz), upNorm, 1, 1, col);
+if (!r.isFoot && !r.isBridge && r.width >= 8 && i % 3 === 0) {
+const lx = a.x + nx * 1.18, lz = a.y + nz * 1.18;
+this.pushBox(v, lx, 0, lz, 0.22, 6.2, 0.22, ang, c3(0.35, 0.38, 0.42));
+this.pushBox(v, lx - nx * 0.16, 6.1, lz - nz * 0.16, 0.35, 0.20, 1.4, ang, c3(0.75, 0.78, 0.82));
+world.lamps.push({ x: lx - nx * 0.22, z: lz - nz * 0.22 });
+if (roadIdx % 4 === 0 && i % 6 === 0) {
+const bx = a.x - nx * 1.35, bz = a.y - nz * 1.35;
+this.pushBox(v, bx, 0, bz, 0.35, 4.2, 0.35, ang, c3(0.30, 0.34, 0.38));
+this.pushBox(v, bx, 4.2, bz, 0.25, 2.4, 4.6, ang + 0.4, c3(0.95, 0.96, 0.98));
+this.pushBox(v, bx, 4.35, bz, 0.29, 2.0, 4.2, ang + 0.4, adColors[(roadIdx + i) % adColors.length]);
+}
+}
+if (r.isBridge) {
+const midY = (y1 + y2) / 2, midX = (a.x + b.x) / 2, midZ = (a.y + b.y) / 2;
+this.pushBox(v, midX, midY - 0.65, midZ, l + 0.6, 0.65, hw * 2 + 0.8, ang, c3(0.46, 0.49, 0.54));
+this.pushBox(v, midX - nx * 0.96, midY, midZ - nz * 0.96, l + 0.3, 1.05, 0.35, ang, c3(0.75, 0.78, 0.82));
+this.pushBox(v, midX + nx * 0.96, midY, midZ + nz * 0.96, l + 0.3, 1.05, 0.35, ang, c3(0.75, 0.78, 0.82));
+if (y1 > 1.2 && i % 2 === 0) this.pushBox(v, a.x, 0, a.y, 1.8, y1, hw * 1.7, ang, c3(0.38, 0.41, 0.46));
+}
+accLen += l;
+}
+}
+// Рейки й контактні дроти малюються тільки з геометрії, наявної в OSM-експорті.
+for (const line of (world.tramRails || [])) {
+  for (let i = 0; i < line.pts.length - 1; i++) {
+    const a = line.pts[i], b = line.pts[i + 1], dx = b.x - a.x, dz = b.y - a.y;
+    const seg = Math.hypot(dx, dz); if (seg < 1) continue;
+    const ang = Math.atan2(dz, dx), nx = -Math.sin(ang) * 0.72, nz = Math.cos(ang) * 0.72;
+    this.pushBox(v, (a.x+b.x)/2, 0.025, (a.y+b.y)/2, seg, 0.08, 2.15, ang, c3(0.20,0.21,0.22));
+    this.pushBox(v, (a.x+b.x)/2 + nx, 0.12, (a.y+b.y)/2 + nz, seg, 0.11, 0.12, ang, c3(0.48,0.50,0.52));
+    this.pushBox(v, (a.x+b.x)/2 - nx, 0.12, (a.y+b.y)/2 - nz, seg, 0.11, 0.12, ang, c3(0.48,0.50,0.52));
+    const ties = Math.min(24, Math.floor(seg / 1.5));
+    for (let k=1;k<ties;k++) {
+      const t=k/ties, px=a.x+dx*t, pz=a.y+dz*t;
+      this.pushBox(v, px, 0.04, pz, 0.22, 0.06, 1.9, ang, c3(0.28,0.20,0.13));
+    }
+  }
+}
+for (const line of (world.trolleyWires || [])) {
+  for (let i = 0; i < line.pts.length - 1; i++) {
+    const a=line.pts[i], b=line.pts[i+1], dx=b.x-a.x, dz=b.y-a.y, seg=Math.hypot(dx,dz);
+    if (seg>1) this.pushBox(v,(a.x+b.x)/2,6.1,(a.y+b.y)/2,seg,0.035,0.035,Math.atan2(dz,dx),c3(0.22,0.23,0.25));
+  }
+}
+for (const t of world.trees) this.addTree(v, t.x, t.y, 1.0, season);
+const wallStdVerts = new Array();
+const wallHistVerts = new Array();
+const roofVerts = new Array();
+const roofCol = season === 'winter' ? c3(0.92, 0.95, 0.98) : c3(0.28, 0.30, 0.34);
+const histRoofCol = season === 'winter' ? c3(0.92, 0.95, 0.98) : c3(0.55, 0.24, 0.18);
+const paletteStd = new Array(c3(0.95, 0.92, 0.86), c3(0.85, 0.87, 0.90), c3(0.92, 0.82, 0.74), c3(0.82, 0.84, 0.80));
+const paletteHist = new Array(c3(0.98, 0.90, 0.72), c3(0.95, 0.82, 0.75), c3(0.86, 0.92, 0.84));
+for (let idx = 0; idx < world.buildings.length; idx++) {
+const b = world.buildings[idx];
+const st = (b.street || '').toLowerCase();
+const isHistoric = st.includes('соборн') || st.includes('адміраль') || st.includes('велика морськ') || st.includes('спаськ') || st.includes('нікольськ') || st.includes('лягіна');
+const lv = parseInt(b.levels) || (isHistoric ? 3 : (b.name ? 4 : 5));
+const h = Math.max(4.2, lv * 3.2);
+const col = isHistoric ? paletteHist[idx % paletteHist.length] : paletteStd[idx % paletteStd.length];
+const targetWall = isHistoric ? wallHistVerts : wallStdVerts;
+for (let i = 0; i < b.pts.length; i++) {
+const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
+const len = Math.hypot(c.x - a.x, c.y - a.y);
+if (len < 0.3) continue;
+const nx = (c.y - a.y) / len, nz = -(c.x - a.x) / len;
+this.pushQuad(targetWall, v3(a.x, 0, a.y), v3(c.x, 0, c.y), v3(c.x, h, c.y), v3(a.x, h, a.y), v3(nx, 0.15, nz), len / 4.5, h / 3.2, col);
+}
+const rTris = this.triangulate(b.pts);
+for (const t of rTris) {
+this.pushTri(roofVerts, v3(t[0].x, h, t[0].y), v3(t[1].x, h, t[1].y), v3(t[2].x, h, t[2].y), upNorm, uv0, uv0, uv0, isHistoric ? histRoofCol : roofCol);
+}
+}
+this.bufEnv = this.upload(new Float32Array(v.concat(roofVerts)));
+this.cntEnv = (v.length + roofVerts.length) / 12;
+this.bufWater = this.upload(new Float32Array(waterVerts));
+this.cntWater = waterVerts.length / 12;
+this.bufWallsStd = this.upload(new Float32Array(wallStdVerts));
+this.cntWallsStd = wallStdVerts.length / 12;
+this.bufWallsHist = this.upload(new Float32Array(wallHistVerts));
+this.cntWallsHist = wallHistVerts.length / 12;
+},
+upload(arr) {
+const gl = this.gl, b = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, b);
+gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+return b;
+},
+bindBuf(buf, tex) {
+const gl = this.gl, p = this.prog, stride = 48;
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+const attr = (name, size, off) => { const loc = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off); };
+attr('aPos', 3, 0); attr('aNorm', 3, 12); attr('aUV', 2, 24); attr('aCol', 4, 32);
+gl.bindTexture(gl.TEXTURE_2D, tex);
+},
+projectToScreen(x, y, z, w, h) {
+const m = this.lastMVP;
+if (!m) return null;
+const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
+const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+if (cw <= 0.1) return { x: w / 2 - (cx / Math.abs(cw || 1)) * w * 0.45, y: h - 42, behind: true };
+const nx = cx / cw, ny = cy / cw;
+return { x: (nx * 0.5 + 0.5) * w, y: (-ny * 0.5 + 0.5) * h, behind: nx < -1 || nx > 1 || ny < -1 || ny > 1 };
+},
+// Деталізовані 3D-моделі миколаївського транспорту за вашими фото-референсами!
+drawVehicleModel(dyn, fxList, x, y, z, ang, vType, subStyle, bodyCol, isNight, braking) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const isLong = (vType === 'bus' || vType === 'trolley' || vType === 'tram' || vType === 'fire');
+const isVan = (vType === 'marshrutka' || vType === 'ambulance');
+const isCourier = vType === 'courier';
+const isPolice = vType === 'police';
+const len = isLong ? (vType === 'fire' ? 8.2 : 10.6) : (isVan ? 6.5 : (isCourier ? 4.8 : 4.65));
+const wid = isLong ? (vType === 'fire' ? 2.55 : 2.52) : (isVan ? 2.22 : (isCourier ? 1.82 : 2.02));
+const hgt = isLong ? (vType === 'fire' ? 3.05 : 2.65) : (isVan ? 2.20 : (isCourier ? 1.75 : 1.52));
+// М'яка тінь
+this.pushBox(dyn, x, y - 0.31, z, len + 0.3, 0.03, wid + 0.3, ang, c4(0.06, 0.08, 0.10, 0.72));
+const tireCol = c3(0.10, 0.11, 0.13);
+const glassCol = c3(0.10, 0.15, 0.22);
+const whiteCol = c3(0.96, 0.97, 0.99);
+if (vType === 'marshrutka') {
+for (const wx of [2.1, -2.0]) for (const wz of [-0.98, 0.98]) {
+this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.74, 0.28, ang, tireCol);
+}
+if (subStyle === 0) {
+// Фото 1: Жовта «Рута» (ГАЗель) з виступаючим капотом та білою табличкою №13
+const rutaYel = c3(0.98, 0.80, 0.06);
+this.pushBox(dyn, x - 0.55 * ca, y, z - 0.55 * sa, 5.4, hgt, wid, ang, rutaYel);
+this.pushBox(dyn, x + 2.55 * ca, y, z + 2.55 * sa, 1.25, 1.05, wid * 0.92, ang, rutaYel);
+this.pushBox(dyn, x + 3.18 * ca, y - 0.05, z + 3.18 * sa, 0.20, 0.45, wid * 0.95, ang, c3(0.45, 0.48, 0.52));
+this.pushBox(dyn, x - 0.45 * ca, y + 1.15, z - 0.45 * sa, 5.1, 0.85, wid + 0.03, ang, glassCol);
+this.pushBox(dyn, x + 2.05 * ca, y + 1.08, z + 2.05 * sa, 0.12, 0.32, 0.85, ang, whiteCol);
+} else {
+// Фото 2: Червоний або білий мікроавтобус VW LT / Sprinter (маршрут №31)
+const vanCol = subStyle === 1 ? c3(0.76, 0.12, 0.16) : whiteCol;
+this.pushBox(dyn, x - 0.35 * ca, y, z - 0.35 * sa, 5.8, hgt * 0.96, wid, ang, vanCol);
+this.pushBox(dyn, x + 2.75 * ca, y, z + 2.75 * sa, 1.05, 1.0, wid * 0.94, ang, vanCol);
+this.pushBox(dyn, x + 3.28 * ca, y - 0.05, z + 3.28 * sa, 0.20, 0.44, wid * 0.96, ang, c3(0.14, 0.16, 0.18));
+this.pushBox(dyn, x - 0.40 * ca, y + 1.12, z - 0.40 * sa, 5.4, 0.78, wid + 0.03, ang, glassCol);
+}
+} else if (vType === 'trolley') {
+for (const wx of [3.2, -3.2]) for (const wz of [-1.12, 1.12]) {
+this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.95, 0.90, 0.32, ang, tireCol);
+}
+if (subStyle === 0) {
+// Фото 3 і 6: Новий низькопідлоговий тролейбус PTS у фірмовій синьо-чорно-рожевій лівреї «Місто на хвилі»
+const ptsBlue = c3(0.10, 0.56, 0.94);
+const ptsPink = c3(0.92, 0.22, 0.62);
+this.pushBox(dyn, x, y, z, len, hgt * 0.42, wid, ang, ptsBlue);
+this.pushBox(dyn, x, y + hgt * 0.42, z, len - 0.08, hgt * 0.54, wid - 0.04, ang, c3(0.08, 0.10, 0.14));
+this.pushBox(dyn, x, y + hgt * 0.96, z, len - 0.3, 0.14, wid - 0.2, ang, ptsBlue);
+this.pushBox(dyn, x - 3.6 * ca, y + 0.25, z - 3.6 * sa, 2.2, hgt * 0.68, wid + 0.03, ang, ptsPink);
+this.pushBox(dyn, x + 5.31 * ca, y + 1.95, z + 5.31 * sa, 0.08, 0.30, 1.8, ang, c3(0.98, 0.55, 0.12));
+} else if (subStyle === 1) {
+// Фото 7: Синій тролейбус ЮМЗ Т2 (№3032) з білою смугою посередині
+this.pushBox(dyn, x, y, z, len, hgt, wid, ang, c3(0.10, 0.52, 0.92));
+this.
+pushBox(dyn, x, y + 0.95, z, len + 0.03, 0.34, wid + 0.03, ang, whiteCol);
+this.pushBox(dyn, x, y + 1.38, z, len - 0.2, 1.05, wid + 0.02, ang, glassCol);
+} else {
+// Фото 8: Червоно-білий тролейбус ЮМЗ Т2 (№3012)
+this.pushBox(dyn, x, y, z, len, hgt, wid, ang, c3(0.84, 0.14, 0.18));
+this.pushBox(dyn, x, y + 0.85, z, len + 0.03, 0.55, wid + 0.03, ang, whiteCol);
+this.pushBox(dyn, x, y + 1.45, z, len - 0.2, 0.98, wid + 0.02, ang, glassCol);
+}
+// Дві струмоприймальні штанги на даху
+const poleCol = c3(0.25, 0.28, 0.32);
+this.pushBox(dyn, x - 1.2 * ca - 0.35 * sa, y + hgt, z - 1.2 * sa + 0.35 * ca, 4.2, 1.35, 0.08, ang - 0.16, poleCol);
+this.pushBox(dyn, x - 1.2 * ca + 0.35 * sa, y + hgt, z - 1.2 * sa - 0.35 * ca, 4.2, 1.35, 0.08, ang - 0.16, poleCol);
+} else if (vType === 'tram') {
+if (subStyle === 0) {
+// Фото 4: Синьо-білий трамвай (№2007) із червоною смугою
+this.pushBox(dyn, x, y, z, len, hgt * 0.48, wid, ang, c3(0.95, 0.93, 0.85));
+this.pushBox(dyn, x, y + hgt * 0.44, z, len + 0.03, 0.22, wid + 0.03, ang, c3(0.86, 0.15, 0.18));
+this.pushBox(dyn, x, y + hgt * 0.52, z, len, hgt * 0.48, wid, ang, c3(0.12, 0.25, 0.58));
+this.pushBox(dyn, x, y + hgt * 0.56, z, len - 0.3, 0.92, wid + 0.02, ang, glassCol);
+} else if (subStyle === 1) {
+// Фото 5: Біло-синій трамвай КТМ-5 (№2051) із зеленою смужкою
+this.pushBox(dyn, x, y, z, len, hgt * 0.48, wid, ang, c3(0.12, 0.50, 0.88));
+this.pushBox(dyn, x, y + hgt * 0.46, z, len + 0.03, 0.18, wid + 0.03, ang, c3(0.15, 0.65, 0.32));
+this.pushBox(dyn, x, y + hgt * 0.52, z, len, hgt * 0.48, wid, ang, whiteCol);
+this.pushBox(dyn, x, y + hgt * 0.56, z, len - 0.3, 0.92, wid + 0.02, ang, glassCol);
+} else {
+// Фото 9: Жовто-сірий трамвай Tatra T3 (№1117) із білою смугою
+this.pushBox(dyn, x, y, z, len, hgt * 0.58, wid, ang, c3(0.98, 0.78, 0.08));
+this.pushBox(dyn, x, y + 0.38, z, len + 0.03, 0.20, wid + 0.03, ang, whiteCol);
+this.pushBox(dyn, x, y + hgt * 0.58, z, len - 0.1, hgt * 0.42, wid - 0.04, ang, c3(0.45, 0.50, 0.55));
+this.pushBox(dyn, x, y + hgt * 0.56, z, len - 0.4, 0.88, wid + 0.02, ang, glassCol);
+}
+// Пантограф трамвая на даху
+const pantCol = c3(0.28, 0.30, 0.34);
+this.pushBox(dyn, x + 1.5 * ca, y + hgt, z + 1.5 * sa, 1.5, 1.15, 1.25, ang, pantCol);
+this.pushBox(dyn, x + 1.5 * ca, y + hgt + 1.12, z + 1.5 * sa, 0.35, 0.10, 1.65, ang, pantCol);
+ } else if (vType === 'courier') {
+const yellow = c3(0.98, 0.78, 0.04);
+for (const wx of [1.45, -1.45]) for (const wz of [-0.88, 0.88]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.72, 0.26, ang, tireCol);
+this.pushBox(dyn, x - 0.15 * ca, y, z - 0.15 * sa, 3.0, 0.72, 1.82, ang, yellow);
+this.pushBox(dyn, x - 0.15 * ca, y + 0.72, z - 0.15 * sa, 2.85, 0.72, 1.72, ang, yellow);
+this.pushBox(dyn, x + 1.58 * ca, y + 0.48, z + 1.58 * sa, 1.1, 0.78, 1.76, ang, yellow);
+this.pushBox(dyn, x + 1.62 * ca, y + 0.78, z + 1.62 * sa, 0.92, 0.48, 1.62, ang, glassCol);
+this.pushBox(dyn, x - 0.48 * ca, y + 0.72, z - 0.48 * sa, 2.15, 0.08, 1.76, ang, c3(0.92, 0.94, 0.96));
+} else if (vType === 'police') {
+for (const wx of [1.45, -1.45]) for (const wz of [-0.88, 0.88]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.72, 0.26, ang, tireCol);
+this.pushBox(dyn, x, y, z, 4.65, 0.72, 2.02, ang, c3(0.93, 0.95, 0.97));
+this.pushBox(dyn, x - 0.10 * ca, y + 0.72, z - 0.10 * sa, 2.55, 0.66, 1.78, ang, c3(0.93, 0.95, 0.97));
+this.pushBox(dyn, x - 0.10 * ca, y + 0.78, z - 0.10 * sa, 2.58, 0.52, 1.68, ang, glassCol);
+this.pushBox(dyn, x + 0.25 * ca, y + 0.78, z + 0.25 * sa, 2.0, 0.18, 2.05, ang, c3(0.08, 0.24, 0.62));
+this.pushBox(dyn, x - 0.1 * ca, y + 1.48, z - 0.1 * sa, 0.95, 0.16, 0.36, ang, c3(0.10, 0.35, 0.95));
+this.pushBox(dyn, x + 0.45 * ca, y + 1.48, z + 0.45 * sa, 0.95, 0.16, 0.36, ang, c3(0.95, 0.12, 0.12));
+} else if (vType === 'ambulance') {
+for (const wx of [2.1, -2.0]) for (const wz of [-0.98, 0.98]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.74, 0.28, ang, tireCol);
+this.pushBox(dyn, x - 0.2 * ca, y, z - 0.2 * sa, 5.7, 1.25, 2.18, ang, c3(0.96, 0.97, 0.98));
+this.pushBox(dyn, x - 0.2 * ca, y + 1.20, z - 0.2 * sa, 5.35, 0.72, 2.12, ang, glassCol);
+this.pushBox(dyn, x - 0.2 * ca, y + 0.55, z - 0.2 * sa, 5.75, 0.25, 2.22, ang, c3(0.86, 0.10, 0.12));
+this.pushBox(dyn, x - 0.1 * ca, y + 2.00, z - 0.1 * sa, 0.9, 0.16, 0.40, ang, c3(0.12, 0.42, 0.95));
+} else if (vType === 'fire') {
+for (const wx of [2.5, -2.5, 0]) for (const wz of [-1.12, 1.12]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.98, 0.88, 0.30, ang, tireCol);
+this.pushBox(dyn, x, y, z, 8.0, 1.05, 2.5, ang, c3(0.78, 0.08, 0.06));
+this.pushBox(dyn, x - 0.25 * ca, y + 1.05, z - 0.25 * sa, 4.9, 1.45, 2.42, ang, c3(0.78, 0.08, 0.06));
+this.pushBox(dyn, x - 0.25 * ca, y + 1.12, z - 0.25 * sa, 4.6, 0.95, 2.34, ang, glassCol);
+this.pushBox(dyn, x + 2.3 * ca, y + 1.0, z + 2.3 * sa, 0.25, 1.7, 2.5, ang, c3(0.74, 0.76, 0.78));
+this.pushBox(dyn, x - 1.4 * ca, y + 2.0, z - 1.4 * sa, 4.8, 0.16, 0.18, ang, c3(0.82, 0.84, 0.86));
+} else if (vType === 'bus') {
+for (const wx of [3.2, -3.2]) for (const wz of [-1.12, 1.12]) {
+this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.95, 0.90, 0.32, ang, tireCol);
+}
+this.pushBox(dyn, x, y, z, len, hgt * 0.55, wid, ang, bodyCol);
+this.pushBox(dyn, x, y + hgt * 0.55, z, len - 0.15, hgt * 0.45, wid - 0.06, ang, whiteCol);
+this.pushBox(dyn, x, y + hgt * 0.58, z, len - 0.1, hgt * 0.34, wid + 0.02, ang, glassCol);
+} else {
+const wx = [1.35, 1.35, -1.35, -1.35], wz = [-1.02, 1.02, -1.02, 1.02];
+for (let i = 0; i < 4; i++) {
+this.pushBox(dyn, x + wx[i] * ca - wz[i] * sa, y - 0.35, z + wx[i] * sa + wz[i] * ca, 0.78, 0.72, 0.28, ang, tireCol);
+}
+const bmpCol = c3(0.16, 0.18, 0.22);
+this.pushBox(dyn, x, y, z, 4.5, 0.72, 2.04, ang, bodyCol);
+this.pushBox(dyn, x + 2.28 * ca, y - 0.05, z + 2.28 * sa, 0.22, 0.52, 2.08, ang, bmpCol);
+this.pushBox(dyn, x - 2.28 * ca, y - 0.05, z - 2.28 * sa, 0.22, 0.52, 2.08, ang, bmpCol);
+const cabX = x - 0.25 * ca, cabZ = z - 0.25 * sa;
+this.pushBox(dyn, cabX, y + 0.72, cabZ, 2.35, 0.68, 1.76, ang, bodyCol);
+this.pushBox(dyn, cabX, y + 0.76, cabZ, 2.42, 0.54, 1.62, ang, glassCol);
+}
+// Фари та реалістичні конусні світлові промені вночі
+const frontX = len / 2 + 0.02;
+const headCol = isNight ? c3(1.0, 0.98, 0.85) : c3(0.85, 0.88, 0.92);
+if (vType === 'police' || vType === 'ambulance' || vType === 'fire') {
+this.pushBox(dyn, x, y + hgt + 0.12, z, 0.95, 0.14, 0.34, ang, c3(0.12, 0.35, 0.95));
+this.pushBox(dyn, x + 0.48 * ca, y + hgt + 0.12, z + 0.48 * sa, 0.95, 0.14, 0.34, ang, c3(0.95, 0.12, 0.12));
+}
+const tailCol = braking ? c3(1.0, 0.12, 0.12) : c3(0.55, 0.08, 0.08);
+const up = v3(0, 1, 0), uv0 = [0, 0], uv1 = [1, 0], uv2 = [1, 1];
+for (const side of [-wid * 0.34, wid * 0.34]) {
+const fx = x + frontX * ca - side * sa, fz = z + frontX * sa + side * ca;
+this.pushBox(dyn, fx, y + 0.35, fz, 0.12, 0.22, 0.38, ang, headCol);
+if (isNight && fxList) {
+const beamLen = 22.0, spread = 4.2;
+const pO = v3(fx, y + 0.28, fz);
+const pL = v3(fx + beamLen * ca - (side + spread) * sa, y - 0.26, fz + beamLen * sa + (side + spread) * ca);
+const pR = v3(fx + beamLen * ca - (side - spread) * sa, y - 0.26, fz + beamLen * sa + (side - spread) * ca);
+const pT = v3(fx + beamLen * 0.85 * ca - side * sa, y + 1.35, fz + beamLen * 0.85 * sa + side * ca);
+const cN = c4(1.0, 0.96, 0.75, 0.42), cF = c4(1.0, 0.96, 0.75, 0.0);
+this.pushTri(fxList, pO, pL, pR, up, uv0, uv1, uv2, cN, cF, cF);
+this.pushTri(fxList, pO, pL, pT, up, uv0, uv1, uv2, cN, cF, cF);
+this.pushTri(fxList, pO, pT, pR, up, uv0, uv1, uv2, cN, cF, cF);
+}
+const rx = x - frontX * ca - side * sa, rz = z - frontX * sa + side * ca;
+this.pushBox(dyn, rx, y + 0.38, rz, 0.12, 0.20, 0.42, ang, tailCol);
+}
+},
+drawBoatModel(dyn, x, z, ang, isBigShip) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const len = isBigShip ? 22.0 : 9.5, wid = isBigShip ? 5.2 : 2.8;
+const hullCol = isBigShip ? c3(0.14, 0.26, 0.46) : c3(0.92, 0.94, 0.98);
+this.pushBox(dyn, x, 0.1, z, len, isBigShip ? 1.8 : 0.9, wid, ang, hullCol);
+this.pushBox(dyn, x + len * 0.45 * ca, 0.2, z + len * 0.45 * sa, len * 0.25, isBigShip ? 1.6 : 0.8, wid * 0.65, ang, hullCol);
+this.pushBox(dyn, x - len * 0.08 * ca, isBigShip ? 1.9 : 1.0, z - len * 0.08 * sa, len * 0.55, isBigShip ? 2.2 : 1.2, wid * 0.78, ang, c3(0.96, 0.97, 1.0));
+this.pushBox(dyn, x - len * 0.08 * ca, isBigShip ? 2.2 : 1.2, z - len * 0.08 * sa, len * 0.50, isBigShip ? 1.1 : 0.65, wid * 0.81, ang, c3(0.12, 0.20, 0.32));
+this.pushBox(dyn, x - len * 0.65 * ca, 0.06, z - len * 0.65 * sa, len * 0.7, 0.05, wid * 0.85, ang, c4(0.85, 0.96, 1.0, 0.75));
+},
+drawHumanModel(dyn, x, y, z, ang, shirtCol, walkPhase, isCourier) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const sw = Math.sin(walkPhase) * 0.28;
+const pantsCol = c3(0.16, 0.22, 0.34);
+this.pushBox(dyn, x, y + 0.03, z, 0.8, 0.03, 0.8, 0, c4(0.06, 0.08, 0.10, 0.65));
+this.pushBox(dyn, x + sw * ca + 0.14 * sa, y, z + sw * sa - 0.14 * ca, 0.22, 0.78, 0.20, ang, pantsCol);
+this.pushBox(dyn, x - sw * ca - 0.14 * sa, y, z - sw * sa + 0.14 * ca, 0.22, 0.78, 0.20, ang, pantsCol);
+this.pushBox(dyn, x, y + 0.78, z, 0.34, 0.62, 0.54, ang, shirtCol);
+if (isCourier) this.pushBox(dyn, x - 0.28 * ca, y + 0.86, z - 0.28 * sa, 0.28, 0.50, 0.44, ang, c3(0.98, 0.80, 0.08));
+this.pushBox(dyn, x - sw * ca - 0.34 * sa, y + 0.82, z - sw * sa + 0.34 * ca, 0.18, 0.54, 0.16, ang, shirtCol);
+this.pushBox(dyn, x + sw * ca + 0.34 * sa, y + 0.82, z + sw * sa - 0.34 * ca, 0.18, 0.54, 0.16, ang, shirtCol);
+this.pushBox(dyn, x, y + 1.42, z, 0.28, 0.30, 0.28, ang, c3(0.94, 0.78, 0.66));
+this.pushBox(dyn, x, y + 1.66, z, 0.30, 0.10, 0.30, ang, c3(0.22, 0.16, 0.12));
+},
+render(canvas, state) {
+const gl = this.gl;
+const light = Env.getLighting();
+gl.viewport(0, 0, canvas.width, canvas.height);
+gl.clearColor(light.sky[0], light.sky[1], light.sky[2], 1);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+if (!this.bufEnv) return;
+const ref = state.inCar ? state.car : state.player;
+const baseY = state.inCar ? state.car.yH : state.player.yH;
+const dist = state.camMode === 0 ? 14 : (state.camMode === 1 ? 28 : 55);
+const height = (state.camMode === 0 ? 6.5 : (state.camMode === 1 ? 15 : 48)) + baseY;
+const ex = ref.x - Math.cos(ref.angle) * dist;
+const ez = ref.y - Math.sin(ref.angle) * dist;
+const proj = Mat4.persp(1.05, canvas.width / canvas.height, 0.5, 1100);
+const view = Mat4.lookAt(ex, height, ez, ref.x + Math.cos(ref.angle) * 6, 1.8 + baseY, ref.y + Math.sin(ref.angle) * 6);
+const mvp = Mat4.mul(proj, view);
+this.lastMVP = mvp;
+const uUnlit = gl.getUniformLocation(this.prog, 'uUnlit');
+gl.uniformMatrix4fv(gl.getUniformLocation(this.prog, 'uMVP'), false, mvp);
+gl.uniform3fv(gl.getUniformLocation(this.prog, 'uSunDir'), new Float32Array(light.sunDir));
+gl.uniform3fv(gl.getUniformLocation(this.prog, 'uSkyCol'), new Float32Array(light.sky));
+gl.uniform1f(gl.getUniformLocation(this.prog, 'uAmbient'), 0.24 + light.sun * 0.28);
+gl.uniform1f(gl.getUniformLocation(this.prog, 'uFogStart'), light.fogStart);
+gl.uniform1f(gl.getUniformLocation(this.prog, 'uFogEnd'), light.fogEnd);
+gl.uniform1f(uUnlit, 0.0);
+this.bindBuf(this.bufEnv, this.texWhite);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntEnv);
+if (this.cntWater > 0) {
+this.bindBuf(this.bufWater, this.texWater);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntWater);
+}
+this.bindBuf(this.bufWallsStd, light.isNight ? this.texNightFacade : this.texDayFacade);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntWallsStd);
+if (this.cntWallsHist > 0) {
+this.bindBuf(this.bufWallsHist, light.isNight ? this.texNightFacade : this.texHistFacade);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntWallsHist);
+}
+const dyn = new Array();
+const fxList = new Array();
+const c = state.car;
+const carY = state.carInWater ? -0.35 : (0.35 + c.yH);
+const braking = Boolean(Game.keys.KeyS || Game.keys.ArrowDown);
+this.drawVehicleModel(dyn, fxList, c.x, carY, c.y, c.angle, 'courier', 0, c3(0.98, 0.80, 0.08), light.isNight, braking);
+if (state.carInWater) {
+const sp = 3.2 + Math.sin(performance.now() / 120) * 0.6;
+this.pushBox(dyn, c.x, 0.08, c.y, sp, 0.12, sp, performance.now() / 300, c3(0.90, 0.98, 1.0));
+}
+if (!state.inCar) {
+const p = state.player;
+const py = state.playerInWater ? -0.85 : p.yH;
+this.drawHumanModel(dyn, p.x, py, p.y, p.angle, c3(0.14, 0.58, 0.92), p.walkAnim || 0, true);
+}
+for (const tc of Traffic.cars) {
+if (Math.abs(tc.x - ref.x) > 320 || Math.abs(tc.y - ref.y) > 320) continue;
+this.drawVehicleModel(dyn, fxList, tc.x, 0.35 + (tc.yH || 0), tc.y, tc.angle, tc.vType, tc.subStyle, tc.col, light.isNight, tc.braking);
+}
+for (const ped of Traffic.peds) {
+if (Math.abs(ped.x - ref.x) > 220 || Math.abs(ped.y - ref.y) > 220) continue;
+this.drawHumanModel(dyn, ped.x, ped.yH || 0, ped.y, ped.angle, ped.col, ped.anim, false);
+}
+for (const bt of Traffic.boats) {
+if (Math.abs(bt.x - ref.x) > 750 || Math.abs(bt.y - ref.y) > 750) continue;
+this.drawBoatModel(dyn, bt.x, bt.y, bt.angle, bt.isBigShip);
+}
+if (light.isNight) {
+const lampBulb = c4(1.0, 0.95, 0.72, 0.95);
+const lampCone = c4(1.0, 0.92, 0.65, 0.25);
+for (const lp of World.lamps) {
+if (Math.abs(lp.x - ref.x) > 220 || Math.abs(lp.z - ref.y) > 220) continue;
+this.pushBox(fxList, lp.x, 5.9, lp.z, 0.7, 0.4, 0.7, 0, lampBulb);
+this.pushBox(fxList, lp.x, 0.12, lp.z, 6.5, 0.05, 6.5, 0, lampCone);
+}
+}
+const sunX = ref.x + light.sunDir[0] * 550;
+const sunY = Math.max(45, light.sunDir[1] * 420);
+const sunZ = ref.y + light.sunDir[2] * 550;
+if (!light.isNight) {
+this.pushBox(fxList, sunX, sunY, sunZ, 34, 34, 34, 0.4, c4(1.0, 0.94, 0.55, 0.95));
+this.pushBox(fxList, sunX, sunY, sunZ, 48, 48, 48, 0.9, c4(1.0, 0.90, 0.45, 0.25));
+} else {
+this.pushBox(fxList, sunX, sunY, sunZ, 24, 24, 24, 0.2, c4(0.90, 0.94, 1.0, 0.92));
+}
+const cloudAlpha = Env.weather === 'clear' ? 0.78 : 0.92;
+const cloudShade = light.isNight ? 0.35 : (Env.weather === 'rain' ? 0.65 : 0.98);
+for (const cl of Env.clouds) {
+if (Math.abs(cl.x - ref.x) > 850 || Math.abs(cl.z - ref.y) > 850) continue;
+this.pushBox(fxList, cl.x, cl.y, cl.z, cl.w, 6.5, cl.d, 0, c4(cloudShade, cloudShade, cloudShade + 0.02, cloudAlpha));
+this.pushBox(fxList, cl.x + cl.w * 0.15, cl.y + 4.5, cl.z - cl.d * 0.1, cl.w * 0.62, 5.5, cl.d * 0.65, 0.2, c4(cloudShade, cloudShade, cloudShade + 0.02, cloudAlpha * 0.85));
+}
+if (Env.weather === 'rain' || Env.weather === 'snow') {
+const pCol = Env.weather === 'rain' ? c4(0.68, 0.84, 1.0, 0.75) : c4(1.0, 1.0, 1.0, 0.9);
+const pw = Env.weather === 'rain' ? 0.06 : 0.18;
+const ph = Env.weather === 'rain' ? 0.85 : 0.18;
+for (const pt of Env.particles) this.pushBox(fxList, ref.x + pt.dx, pt.y + baseY, ref.y + pt.dz, pw, ph, pw, 0, pCol);
+}
+if (state.order) {
+const t = state.order.stage === 'pickup' ? state.order.pickup : state.order.dropoff;
+const mCol = state.order.stage === 'pickup' ? c3(0.98, 0.80, 0.08) : c3(0.13, 0.80, 0.38);
+const dirAng = Math.atan2(t.y - ref.y, t.x - ref.x);
+const bob = Math.sin(performance.now() / 220) * 0.2;
+const ax = ref.x + Math.cos(dirAng) * 2.2, az = ref.y + Math.sin(dirAng) * 2.2;
+this.pushBox(dyn, ref.x, 3.3 + baseY + bob, ref.y, 2.4, 0.25, 0.35, dirAng, mCol);
+this.pushBox(dyn, ax, 3.25 + baseY + bob, az, 0.8, 0.35, 0.9, dirAng + 0.78, mCol);
+const w = 1.8 + Math.sin(performance.now() / 180) * 0.45;
+this.pushBox(fxList, t.x, 0, t.y, w, 120, w, performance.now() / 700, c4(mCol[0], mCol[1], mCol[2], 0.65));
+this.pushBox(dyn, t.x, 0.15, t.y, 9.0, 0.25, 9.0, 0, mCol);
+}
+if (dyn.length > 0) {
+const dbuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, dbuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn), gl.STREAM_DRAW);
+this.bindBuf(dbuf, this.texWhite);
+gl.drawArrays(gl.TRIANGLES, 0, dyn.length / 12);
+gl.deleteBuffer(dbuf);
+}
+if (fxList.length > 0) {
+gl.uniform1f(uUnlit, 1.0);
+gl.depthMask(false);
+const fbuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fxList), gl.STREAM_DRAW);
+this.bindBuf(fbuf, this.texWhite);
+gl.drawArrays(gl.TRIANGLES, 0, fxList.length / 12);
+gl.deleteBuffer(fbuf);
+gl.depthMask(true);
+}
+}
+};
+const TrafficLegacy = {
+cars: new Array(), peds: new Array(), boats: new Array(),
+carRoads: new Array(), pedRoads: new Array(),
+init() {
+this.cars = new Array(); this.peds = new Array(); this.boats = new Array();
+this.carRoads = World.roads.filter(r => !r.isFoot && r.pts.length >= 2);
+const mainRoads = this.carRoads.filter(r => r.width >= 9);
+const footRoads = World.roads.filter(r => r.isFoot && r.pts.length >= 2);
+this.pedRoads = footRoads.length > 5 ? footRoads : this.carRoads;
+const carColors = new Array(
+c3(0.92, 0.94, 0.96), c3(0.16, 0.18, 0.22), c3(0.78, 0.16, 0.18),
+c3(0.18, 0.44, 0.78), c3(0.55, 0.58, 0.62), c3(0.14, 0.56, 0.34)
+);
+const shirtColors = new Array(
+c3(0.85, 0.24, 0.24), c3(0.22, 0.52, 0.85), c3(0.24, 0.68, 0.36),
+c3(0.92, 0.85, 0.25), c3(0.65, 0.32, 0.78), c3(0.95, 0.52, 0.18)
+);
+if (this.carRoads.length > 0) {
+for (let i = 0; i < 150; i++) {
+let vType = 'car', subStyle = i % 5, col = carColors[i % carColors.length], pool = this.carRoads;
+if (i >= 108 && i < 121) {
+vType = 'marshrutka';
+subStyle = i % 3;
+pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 121 && i < 130) {
+vType = 'trolley';
+subStyle = i % 3;
+pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 130 && i < 137) {
+vType = 'tram';
+subStyle = i % 3;
+pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 137 && i < 141) {
+vType = 'bus'; col = [0.14, 0.62, 0.34]; pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i === 141 || i === 142) {
+vType = 'police'; col = [0.93, 0.95, 0.98];
+} else if (i === 143) {
+vType = 'ambulance'; col = [0.96, 0.97, 0.98];
+} else if (i === 144) {
+vType = 'fire'; col = [0.78, 0.08, 0.06]; pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 145) {
+vType = 'marshrutka'; subStyle = i % 3; pool = mainRoads.length ? mainRoads : this.carRoads;
+} 
+if (vType === 'trolley' || vType === 'tram' || vType === 'bus') pool = mainRoads.length ? mainRoads : this.carRoads;
+const makes = ['Skoda Octavia', 'Honda Civic', 'Toyota Corolla', 'Daewoo Lanos', 'ZAZ Tavria', 'Volkswagen Passat', 'Renault Logan', 'Hyundai Accent'];
+const c = { road: null, pool, seg: 0, t: 0, dir: 1, x: 0, y: 0, yH: 0, angle: 0, vType, subStyle, make: makes[i % makes.length], speed: (vType === 'car' ? (9 + Math.random() * 6) : (vType === 'police' || vType === 'ambulance' ? 11 : 7.5)), braking: false, col };
+this.respawnEntity(c, pool, 0, 0, true);
+this.cars.push(c);
+}
+}
+if (this.pedRoads.length > 0) {
+for (let i = 0; i < 220; i++) {
+const p = { road: null, seg: 0, t: 0, dir: 1, offset: 0, x: 0, y: 0, yH: 0, angle: 0, anim: Math.random() * 6, speed: 1.5 + Math.random() * 1.0, col: shirtColors[i % shirtColors.length] };
+this.respawnEntity(p, this.pedRoads, 0, 0, false);
+this.peds.push(p);
+}
+}
+for (const w of World.water) {
+if ((w.maxX - w.minX) > 120 || (w.maxY - w.minY) > 120) {
+for (let b = 0; b < 4; b++) {
+const rx = w.cx + (Math.random() - 0.5) * (w.maxX - w.minX) * 0.5;
+const rz = w.cy + (Math.random() - 0.5) * (w.maxY - w.minY) * 0.5;
+if (World.pointOverWater(rx, rz)) {
+this.boats.push({ x: rx, y: rz, angle: Math.random() * 6.28, speed: 4.5 + Math.random() * 3, isBigShip: b === 0 });
+}
+}
+}
+}
+},
+respawnEntity(ent, pool, refX, refY, isCar) {
+let chosen = pool[Math.floor(Math.random() * pool.length)];
+for (let attempt = 0; attempt < 18; attempt++) {
+const cand = pool[Math.floor(Math.random() * pool.length)];
+const d = Math.hypot(cand.cx - refX, cand.cy - refY);
+if (d > 45 && d < 300) { chosen = cand; break; }
+}
+ent.road = chosen;
+ent.seg = Math.floor(Math.random() * (chosen.pts.length - 1));
+ent.t = Math.random();
+ent.dir = Math.random() < 0.5 ? 1 : -1;
+const a = chosen.pts[ent.seg], b = chosen.pts[ent.seg + 1] || a;
+ent.x = a.x + (b.x - a.x) * ent.t;
+ent.y = a.y + (b.y - a.y) * ent.t;
+if (!isCar) ent.offset = chosen.isFoot ? (Math.random() - 0.5) * 1.2 : (chosen.width / 2 + 1.2) * (Math.random() < 0.5 ? 1 : -1);
+},
+step(dt, playerRef) {
+for (const c of this.cars) {
+if (Math.hypot(c.x - playerRef.x, c.y - playerRef.y) > 340) this.respawnEntity(c, c.pool, playerRef.x, playerRef.y, true);
+const pts = c.road.pts, a = pts[c.seg], b = pts[c.seg + 1];
+if (!a || !b) continue;
+const segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+const ang = c.dir > 0 ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(a.y - b.y, a.x - b.x);
+c.angle = ang;
+const dxP = playerRef.x - c.x, dyP = playerRef.y - c.y;
+c.braking = Math.hypot(dxP, dyP) < 13 && (dxP * Math.cos(ang) + dyP * Math.sin(ang)) > 0;
+const curSpd = c.braking ? 0 : c.speed;
+c.t += (curSpd * dt * c.dir) / segLen;
+if (c.t >= 1) { c.t = 0; c.seg++; if (c.seg >= pts.length - 1) { c.seg = pts.length - 2; c.dir = -1; c.t = 1; } }
+else if (c.t <= 0) { c.t = 1; c.seg--; if (c.seg < 0) { c.seg = 0; c.dir = 1; c.t = 0; } }
+const p1 = pts[c.seg], p2 = pts[c.seg + 1] || p1;
+const laneOff = c.vType === 'tram' ? 0 : 1.7;
+const sideX = -Math.sin(ang) * laneOff, sideY = Math.cos(ang) * laneOff;
+c.x = p1.x + (p2.x - p1.x) * c.t + sideX;
+c.y = p1.y + (p2.y - p1.y) * c.t + sideY;
+c.yH = World.getRoadElevation(c.x, c.y);
+}
+for (const p of this.peds) {
+if (Math.hypot(p.x - playerRef.x, p.y - playerRef.y) > 240) this.respawnEntity(p, this.pedRoads, playerRef.x, playerRef.y, false);
+const pts = p.road.pts, a = pts[p.seg], b = pts[p.seg + 1];
+if (!a || !b) continue;
+const segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+const ang = p.dir > 0 ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(a.y - b.y, a.x - b.x);
+p.angle = ang; p.anim += p.speed * dt * 4.5;
+p.t += (p.speed * dt * p.dir) / segLen;
+if (p.t >= 1) { p.t = 0; p.seg++; if (p.seg >= pts.length - 1) { p.seg = pts.length - 2; p.dir = -1; p.t = 1; } }
+else if (p.t <= 0) { p.t = 1; p.seg--; if (p.seg < 0) { p.seg = 0; p.dir = 1; p.t = 0; } }
+const p1 = pts[p.seg], p2 = pts[p.seg + 1] || p1;
+p.x = p1.x + (p2.x - p1.x) * p.t - Math.sin(ang) * p.offset;
+p.y = p1.y + (p2.y - p1.y) * p.t + Math.cos(ang) * p.offset;
+p.yH = World.getRoadElevation(p.x, p.y);
+}
+for (const bt of this.boats) {
+const nx = bt.x + Math.cos(bt.angle) * bt.speed * dt;
+const nz = bt.y + Math.sin(bt.angle) * bt.speed * dt;
+if (World.pointOverWater(nx, nz)) { bt.x = nx; bt.y = nz; }
+else { bt.angle += 2.2 + Math.random(); }
+}
+}
+};
+const BigMapLegacy = {
+open: false, camX: 0, camY: 0, zoom: 0.45, dragging: false, moved: false, downX: 0, downY: 0, lastX: 0, lastY: 0, pendingTP: null,
+init() {
+const cv = document.getElementById('bigMap');
+cv.addEventListener('pointerdown', e => { this.dragging = true; this.moved = false; this.downX = this.lastX = e.clientX; this.downY = this.lastY = e.clientY; });
+window.addEventListener('pointermove', e => {
+if (!this.dragging || !this.open) return;
+if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 6) this.moved = true;
+this.camX -= (e.clientX - this.lastX) / this.zoom; this.camY -= (e.clientY - this.lastY) / this.zoom;
+this.lastX = e.clientX; this.lastY = e.clientY; this.draw();
+});
+window.addEventListener('pointerup', e => {
+if (this.dragging && this.open && !this.moved && e.target === cv) {
+const wx = this.camX + (e.clientX - cv.width / 2) / this.zoom;
+const wy = this.camY + (e.clientY - cv.height / 2) / this.zoom;
+this.askTeleport(wx, wy);
+}
+this.dragging = false;
+});
+cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.2 : 0.83); }, { passive: false });
+},
+askTeleport(wx, wy) {
+const node = World.nearestNode(wx, wy);
+this.pendingTP = node;
+const street = World.findStreetName(node.x, node.y);
+document.getElementById('tpText').textContent = `Перемістити гравця та авто ${street ? 'на вул. ' + street : 'у вибрану точку'}?`;
+document.getElementById('tpModal').hidden = false;
+this.draw();
+},
+confirmTeleport() {
+if (!this.pendingTP) return;
+const n = this.pendingTP, h = World.getRoadElevation(n.x, n.y);
+Game.state.car = { x: n.x, y: n.y, yH: h, angle: n.angle, speed: 0 };
+Game.state.player = { x: n.x + 2.5, y: n.y, yH: h, angle: n.angle, walkAnim: 0 };
+Game.state.carInWater = false; Game.state.playerInWater = false;
+this.pendingTP = null; document.getElementById('tpModal').hidden = true;
+this.toggle(); Game.msg('⚡ Гравця переміщено!');
+},
+cancelTeleport() { this.pendingTP = null; document.getElementById('tpModal').hidden = true; this.draw(); },
+toggle() {
+if (document.getElementById('hud').hidden) return;
+this.open = !this.open; document.getElementById('bigMapWrap').hidden = !this.open;
+document.getElementById('tpModal').hidden = true; this.pendingTP = null;
+if (this.open) this.centerOnPlayer();
+},
+centerOnPlayer() { const r = Game.state.inCar ? Game.state.car : Game.state.player; this.camX = r.x; this.camY = r.y; this.draw(); },
+zoomBy(factor) { this.zoom = Math.max(0.12, Math.min(3.5, this.zoom * factor)); this.draw(); },
+draw() {
+if (!this.open) return;
+const cv = document.getElementById('bigMap'); cv.width = window.innerWidth; cv.height = window.innerHeight;
+const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+ctx.fillStyle = '#f2efe9'; ctx.fillRect(0, 0, W, H);
+ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.camX, -this.camY);
+ctx.fillStyle = '#7dd3fc'; ctx.strokeStyle = '#7dd3fc';
+for (const w of World.water) {
+if (w.isLine) { ctx.lineWidth = (w.riverWidth || 45) * 2; ctx.lineCap = 'round'; ctx.beginPath(); w.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
+else { ctx.beginPath(); w.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
+}
+ctx.fillStyle = '#bbf7d0';
+for (const pk of World.parks) { ctx.beginPath(); pk.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
+ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+for (const r of World.roads) {
+if (r.isFoot) continue;
+ctx.strokeStyle = r.isBridge ? '#64748b' : '#cbd5e1'; ctx.lineWidth = r.width + (r.isBridge ? 4.5 : 2.5);
+ctx.beginPath(); r.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+ctx.strokeStyle = r.width >= 10 ? '#fde68a' : '#ffffff'; ctx.lineWidth = r.width; ctx.stroke();
+}
+ctx.fillStyle = '#d6d3d1'; ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 0.8;
+for (const b of World.buildings) { ctx.beginPath(); b.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+if (this.zoom >= 0.45) {
+ctx.fillStyle = '#334155'; ctx.font = Math.round(12 / this.zoom) + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+const drawn = new Set();
+for (const r of World.roads) { if (r.streetName && !r.isFoot && !drawn.has(r.streetName)) { drawn.add(r.streetName); ctx.fillText(r.streetName, r.cx, r.cy); } }
+}
+ctx.textAlign = 'center';
+for (const lm of World.landmarks) {
+const r = 10 / this.zoom;
+ctx.fillStyle = lm.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 / this.zoom;
+ctx.beginPath(); ctx.arc(lm.x, lm.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+if (this.zoom >= 0.32) { ctx.fillStyle = '#0f172a'; ctx.font = 'bold ' + Math.round(11 / this.zoom) + 'px system-ui, sans-serif'; ctx.fillText(lm.icon + ' ' + lm.label, lm.x, lm.y - r - 4 / this.zoom); }
+}
+const s = Game.state, ref = s.inCar ? s.car : s.player;
+if (s.order) {
+const target = s.order.stage === 'pickup' ? s.order.pickup : s.order.dropoff;
+ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3 / this.zoom; ctx.setLineDash([8 / this.zoom, 6 / this.zoom]);
+ctx.beginPath(); ctx.moveTo(ref.x, ref.y); ctx.lineTo(target.x, target.y); ctx.stroke(); ctx.setLineDash(new Array());
+ctx.fillStyle = s.order.stage === 'pickup' ? '#eab308' : '#16a34a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2 / this.zoom;
+ctx.beginPath(); ctx.arc(target.x, target.y, 12 / this.zoom, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+if (this.pendingTP) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3 / this.zoom; ctx.beginPath(); ctx.arc(this.pendingTP.x, this.pendingTP.y, 14 / this.zoom, 0, Math.PI * 2); ctx.stroke(); }
+ctx.save(); ctx.translate(ref.x, ref.y); ctx.rotate(ref.angle);
+ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 / this.zoom;
+const sz = 12 / this.zoom;
+ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.8, -sz * 0.7); ctx.lineTo(-sz * 0.4, 0); ctx.lineTo(-sz * 0.8, sz * 0.7); ctx.closePath();
+ctx.fill(); ctx.stroke(); ctx.restore(); ctx.restore();
+const leg = document.getElementById('mapLegend');
+const infoLine = s.order ? ((s.order.stage === 'pickup' ? '🟡 Забрати: ' : '🟢 Доставити: ') + '' + (s.order.stage === 'pickup' ? s.order.pickup.label : s.order.dropoff.label) + '') : 'Вільна поїздка';
+leg.innerHTML = 'Карта Миколаєва (v10.3) · ' + infoLine + '<br>Клік по карті: телепорт · Перетягування: огляд · M: назад';
+}
+};
+const WorldLegacy = {
+loaded: false, cLat: 46.975, cLon: 31.9946, sLat: 110540, sLon: 75900,
+water: new Array(), parks: new Array(), buildings: new Array(), roads: new Array(), trees: new Array(), pois: new Array(), nodes: new Array(), landmarks: new Array(), lamps: new Array(), tramRails: new Array(), trolleyWires: new Array(),
+toM(lat, lon) { return { x: (lon - this.cLon) * this.sLon, y: -(lat - this.cLat) * this.sLat }; },
+pointOverWater(x, y) {
+for (const w of this.water) {
+const pad = (w.riverWidth || 45) + 12;
+if (x < w.minX - pad || x > w.maxX + pad || y < w.minY - pad || y > w.maxY + pad) continue;
+if (w.isLine) { for (const p of w.pts) if (Math.hypot(p.x - x, p.y - y) < pad) return true; }
+else if (Game.inPoly(x, y, w.pts)) return true;
+}
+return false;
+},
+bridgeHeightAt(distAlong, totalLen, px, py) {
+const base = 0.14, maxH = 3.4;
+if (px !== undefined && this.pointOverWater(px, py)) return maxH;
+const ramp = Math.min(28, totalLen * 0.25);
+if (distAlong < ramp) return base + (maxH - base) * (distAlong / ramp);
+if (distAlong > totalLen - ramp) return base + (maxH - base) * ((totalLen - distAlong) / ramp);
+return maxH;
+},
+getRoadElevation(x, y) {
+let bestH = 0;
+for (const r of this.roads) {
+if (!r.isBridge) continue;
+const margin = r.width + 8;
+if (x < r.minX - margin || x > r.maxX + margin || y < r.minY - margin || y > r.maxY + margin) continue;
+let acc = 0;
+for (let i = 0; i < r.pts.length - 1; i++) {
+const a = r.pts[i], b = r.pts[i + 1];
+const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1, l = Math.sqrt(l2);
+const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2));
+const px = a.x + t * dx, py = a.y + t * dy;
+if (Math.hypot(x - px, y - py) <= r.width * 1.15 + 3.0) {
+const h = this.bridgeHeightAt(acc + t * l, r.totalLen, px, py);
+if (h > bestH) bestH = h;
+}
+acc += l;
+}
+}
+return bestH;
+},
+classifyLandmark(t, x, y) {
+const am = t.amenity || '', name = (t['name:uk'] || t.name || '').toLowerCase();
+if (am === 'police' || name.includes('поліц')) return { x, y, icon: '🚓', label: t['name:uk'] || t.name || 'Поліція', color: '#1d4ed8' };
+if (am === 'fire_station' || name.includes('пожеж') || name.includes('дснс')) return { x, y, icon: '🚒', label: t['name:uk'] || t.name || 'Пожежна частина', color: '#dc2626' };
+if (am === 'townhall' || name.includes('міська рада') || name.includes('виконком')) return { x, y, icon: '🏛️', label: t['name:uk'] || t.name || 'Міська рада', color: '#b45309' };
+if (name.includes('обласна') || name.includes('ода') || name.includes('адміністрац')) return { x, y, icon: '🏛️', label: t['name:uk'] || t.name || 'Обласна рада', color: '#92400e' };
+if (am === 'hospital' || name.includes('лікарня')) return { x, y, icon: '🏥', label: t['name:uk'] || t.name || 'Лікарня', color: '#059669' };
+if (am === 'university' || name.includes('університет')) return { x, y, icon: '🎓', label: t['name:uk'] || t.name || 'Університет', color: '#7c3aed' };
+return null;
+},
+load(data) {
+this.cLat = (data.meta && data.meta.lat) ? data.meta.lat : 46.975;
+this.cLon = (data.meta && data.meta.lon) ? data.meta.lon : 31.9946;
+this.sLon = 111320 * Math.cos(this.cLat * Math.PI / 180);
+this.water = new Array(); this.parks = new Array(); this.buildings = new Array();
+this.roads = new Array(); this.trees = new Array(); this.pois = new Array();
+this.nodes = new Array(); this.landmarks = new Array(); this.tramRails = new Array(); this.trolleyWires = new Array();
+for (const el of data.elements) {
+const t = el.tags || {};
+if (el.type === 'node') {
+const p = this.toM(el.lat, el.lon);
+if (t.natural === 'tree') this.trees.push(p);
+else if (t.amenity || t.shop || t.tourism) {
+this.pois.push({ x: p.x, y: p.y, name: t['name:uk'] || t.name || 'Заклад', type: t.amenity || t.shop || t.tourism, street: t['addr:street'] || '', house: t['addr:housenumber'] || '' });
+const lm = this.classifyLandmark(t, p.x, p.y);
+if (lm) this.landmarks.push(lm);
+}
+} else if (el.type === 'way' && el.geometry) {
+const pts = el.geometry.map(g => this.toM(g.lat, g.lon));
+let cx = 0, cy = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+for (const p of pts) { cx += p.x; cy += p.y; if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
+const obj = { pts, cx: cx / pts.length, cy: cy / pts.length, minX, maxX, minY, maxY };
+const isWater = t.natural === 'water' || t.waterway === 'riverbank' || t.waterway === 'river' || t.waterway === 'canal' || t.landuse === 'reservoir' || t.landuse === 'basin';
+if (isWater) {
+const closed = pts.length > 3 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 25;
+obj.isLine = !closed; obj.riverWidth = t.waterway === 'river' ? 140 : 40;
+this.water.push(obj);
+} else if (t.leisure || t.landuse) {
+this.parks.push(obj);
+} else if (t.building || t['building:part']) {
+Object.assign(obj, { name: t['name:uk'] || t.name || '', street: t['addr:street'] || '', house: t['addr:housenumber'] || '', levels: t['building:levels'] || '' });
+this.buildings.push(obj);
+const lm = this.classifyLandmark(t, obj.cx, obj.cy);
+if (lm) this.landmarks.push(lm);
+} else if (t.highway) {
+const isFoot = ['footway', 'path', 'pedestrian', 'steps', 'cycleway'].includes(t.highway);
+const isMain = ['primary', 'secondary', 'trunk', 'tertiary'].includes(t.highway);
+const isBridge = Boolean(t.bridge && t.bridge !== 'no');
+let totalLen = 0;
+for (let i = 0; i < pts.length - 1; i++) totalLen += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+Object.assign(obj, { width: isFoot ? 3 : (isMain ? 11 : 7), isFoot, isBridge, totalLen, streetName: t['name:uk'] || t.name || '' });
+this.roads.push(obj);
+if (!isFoot) pts.forEach((p, i) => { const nx = pts[i + 1] || pts[i - 1]; this.nodes.push({ x: p.x, y: p.y, angle: nx ? Math.atan2(nx.y - p.y, nx.x - p.x) : 0 }); });
+}
+}
+}
+for (const r of this.roads) {
+if (r.isBridge) continue;
+for (const p of r.pts) if (this.pointOverWater(p.x, p.y)) { r.isBridge = true; break; }
+}
+const knownMykolaiv = [
+{ lat: 46.9752, lon: 31.9945, icon: '🏛️', label: 'Миколаївська міська рада', color: '#b45309' },
+{ lat: 46.9765, lon: 31.9932, icon: '🏛️', label: 'Миколаївська обласна рада', color: '#92400e' },
+{ lat: 46.9836, lon: 31.9968, icon: '🌉', label: 'Інгульський міст', color: '#0369a1' },
+{ lat: 46.9875, lon: 31.9585, icon: '🌉', label: 'Варварівський міст', color: '#0369a1' }
+];
+for (const k of knownMykolaiv) {
+const m = this.toM(k.lat, k.lon);
+if (Math.abs(m.x) < 3500 && Math.abs(m.y) < 3500) {
+if (!this.landmarks.some(l => Math.hypot(l.x - m.x, l.y - m.y) < 65)) this.landmarks.push({ x: m.x, y: m.y, icon: k.icon, label: k.label, color: k.color });
+}
+}
+this.loaded = true;
+GL3D.buildCityMesh(this);
+Traffic.init();
+},
+nearestNode(x, y) {
+let best = { x: 0, y: 0, angle: 0 }, bd = 1e18;
+for (const n of this.nodes) { const d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; best = n; } }
+return best;
+},
+findStreetName(x, y) {
+let bestName = '', bestD = 35;
+for (const r of this.roads) {
+if (!r.streetName || x < r.minX - 40 || x > r.maxX + 40 || y < r.minY - 40 || y > r.maxY + 40) continue;
+for (const p of r.pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bestD) { bestD = d; bestName = r.streetName; } }
+}
+return bestName;
+}
+};
+const GameMainLegacy = {
+keys: {},
+state: { money: 0, delivered: 0, inCar: true, carInWater: false, playerInWater: false, camMode: 0, player: { x: 0, y: 0, yH: 0, angle: 0, walkAnim: 0 }, car: { x: 0, y: 0, yH: 0, angle: 0, speed: 0 }, order: null },
+waterWarned: false, fpsFrames: 0, fpsLast: performance.now(),
+ayFacade: null, texNightFacade: null, texHistFacade: null, texWhite: null, texWater: null, lastMVP: null,
+  init(canvas) {
+    window.Game = this;
+    const gl = canvas.getContext('webgl', { antialias: true });
+    this.gl = gl;
+    const vs = `
+      attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUV; attribute vec4 aCol;
+      uniform mat4 uMVP;
+      varying vec3 vNorm; varying vec2 vUV; varying vec4 vCol; varying float vDist;
+      void main() {
+        vec4 p = uMVP * vec4(aPos, 1.0);
+        gl_Position = p; vNorm = aNorm; vUV = aUV; vCol = aCol; vDist = p.w;
+      }`;
+    const fs = `
+      precision mediump float;
+      varying vec3 vNorm; varying vec2 vUV; varying vec4 vCol; varying float vDist;
+      uniform sampler2D uTex;
+      uniform vec3 uSunDir;
+      uniform vec3 uSkyCol;
+      uniform float uAmbient;
+      uniform float uFogStart;
+      uniform float uFogEnd;
+      uniform float uUnlit;
+      void main() {
+        float diff = uUnlit > 0.5 ? 1.0 : (max(dot(normalize(vNorm), normalize(uSunDir)), 0.0) * (1.0 - uAmbient) + uAmbient);
+        vec4 tex = texture2D(uTex, vUV);
+        vec3 col = vCol.rgb * tex.rgb * diff;
+        float fog = uUnlit > 0.5 ? 0.0 : clamp((vDist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
+        col = mix(col, uSkyCol, fog);
+        gl_FragColor = vec4(col, vCol.a);
+      }`;
+    const comp = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const p = gl.createProgram();
+    gl.attachShader(p, comp(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, comp(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p); gl.useProgram(p);
+    this.prog = p;
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    this.texWhite = this.makeTex(2, 2, c => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 2, 2); });
+    this.texWater = this.makeTex(64, 64, c => {
+      c.fillStyle = '#0ea5e9'; c.fillRect(0, 0, 64, 64);
+      c.fillStyle = 'rgba(255,255,255,0.28)';
+      c.fillRect(4, 12, 22, 2); c.fillRect(34, 28, 24, 2); c.fillRect(10, 48, 20, 2); c.fillRect(2, 39, 18, 1); c.fillRect(42, 6, 17, 1);
+      c.fillStyle = 'rgba(2,132,199,0.32)';
+      c.fillRect(0, 20, 64, 8); c.fillRect(0, 52, 64, 8);
+    });
+    this.texDayFacade = this.makeFacadeTex(false, false);
+    this.texNightFacade = this.makeFacadeTex(true, false);
+    this.texHistFacade = this.makeFacadeTex(false, true);
+  },
+  makeFacadeTex(night, historic) {
+    return this.makeTex(128, 128, c => {
+      c.fillStyle = historic ? '#e8dcc5' : '#dcd7ce';
+      c.fillRect(0, 0, 128, 128);
+      c.fillStyle = historic ? 'rgba(120,85,45,0.16)' : 'rgba(0,0,0,0.08)';
+      for (let y = 0; y < 128; y += 32) c.fillRect(0, y, 128, historic ? 4 : 2);
+      for (let y = 6; y < 128; y += 32) {
+        for (let x = 8; x < 128; x += 32) {
+          if (historic) { c.fillStyle = '#f8fafc'; c.fillRect(x - 2, y - 2, 20, 24); }
+          c.fillStyle = '#1e293b'; c.fillRect(x, y, 16, 20);
+          const lit = night ? ((x * 3 + y * 5) % 3 !== 0) : ((x + y) % 64 === 14);
+          c.fillStyle = lit ? '#fde047' : '#334155';
+          c.fillRect(x + 2, y + 2, 12, 16);
+        }
+      }
+    });
+  },
+  makeTex(w, h, drawFn) {
+    const gl = this.gl, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    drawFn(cv.getContext('2d'));
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    return t;
+  },
+  pushTri(v, p1, p2, p3, n, uv1, uv2, uv3, c, c2, c3) {
+    const a1 = c[3] !== undefined ? c[3] : 1.0;
+    const col2 = c2 || c, col3 = c3 || c;
+    const a2 = col2[3] !== undefined ? col2[3] : a1;
+    const a3 = col3[3] !== undefined ? col3[3] : a1;
+    v.push(p1[0], p1[1], p1[2], n[0], n[1], n[2], uv1[0], uv1[1], c[0], c[1], c[2], a1);
+    v.push(p2[0], p2[1], p2[2], n[0], n[1], n[2], uv2[0], uv2[1], col2[0], col2[1], col2[2], a2);
+    v.push(p3[0], p3[1], p3[2], n[0], n[1], n[2], uv3[0], uv3[1], col3[0], col3[1], col3[2], a3);
+  },
+  pushQuad(v, p1, p2, p3, p4, n, uMax, vMax, c) {
+    this.pushTri(v, p1, p2, p3, n, [0, vMax], [uMax, vMax], [uMax, 0], c);
+    this.pushTri(v, p1, p3, p4, n, [0, vMax], [uMax, 0], [0, 0], c);
+  },
+  pushBox(v, x, y, z, w, h, d, ang, col) {
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const tr = (lx, ly, lz) => [x + lx * ca - lz * sa, y + ly, z + lx * sa + lz * ca];
+    const hw = w / 2, hd = d / 2;
+    const p = [
+      tr(-hw, 0, -hd), tr(hw, 0, -hd), tr(hw, h, -hd), tr(-hw, h, -hd),
+      tr(-hw, 0, hd), tr(hw, 0, hd), tr(hw, h, hd), tr(-hw, h, hd)
+    ];
+    this.pushQuad(v, p[0], p[1], p[2], p[3], [0, 0, -1], 1, 1, col);
+    this.pushQuad(v, p[5], p[4], p[7], p[6], [0, 0, 1], 1, 1, col);
+    this.pushQuad(v, p[4], p[0], p[3], p[7], [-1, 0, 0], 1, 1, col);
+    this.pushQuad(v, p[1], p[5], p[6], p[2], [1, 0, 0], 1, 1, col);
+    this.pushQuad(v, p[3], p[2], p[6], p[7], [0, 1, 0], 1, 1, col);
+  },
+  addTree(v, x, z, scale, season) {
+    const s = scale || 1.0;
+    this.pushQuad(v, [x - 2.2 * s, 0.05, z - 2.2 * s], [x + 2.2 * s, 0.05, z - 2.2 * s], [x + 2.2 * s, 0.05, z + 2.2 * s], [x - 2.2 * s, 0.05, z + 2.2 * s], [0, 1, 0], 1, 1, [0.10, 0.14, 0.11]);
+    this.pushBox(v, x, 0, z, 0.45 * s, 3.0 * s, 0.45 * s, 0, [0.36, 0.22, 0.12]);
+    let c1 = [0.12, 0.48, 0.18], c2 = [0.18, 0.60, 0.24];
+    if (season === 'autumn') { c1 = [0.78, 0.36, 0.12]; c2 = [0.88, 0.56, 0.15]; }
+    else if (season === 'winter') { c1 = [0.82, 0.88, 0.94]; c2 = [0.94, 0.97, 1.0]; }
+    else if (season === 'spring') { c1 = [0.22, 0.62, 0.26]; c2 = [0.92, 0.72, 0.82]; }
+    this.pushBox(v, x, 2.6 * s, z, 3.6 * s, 2.8 * s, 3.6 * s, 0.3, c1);
+    this.pushBox(v, x, 4.8 * s, z, 2.3 * s, 2.2 * s, 2.3 * s, 1.1, c2);
+  },
+  addBush(v, x, z, season) {
+    const col = season === 'winter' ? [0.88, 0.92, 0.96] : (season === 'autumn' ? [0.75, 0.45, 0.15] : [0.16, 0.55, 0.22]);
+    this.pushBox(v, x, 0, z, 1.5, 1.1, 1.5, 0.5, col);
+  },
+  triangulate(pts) {
+    const res = new Array();
+    if (pts.length < 3) return res;
+    const poly = new Array();
+    for (let i = 0; i < pts.length; i++) {
+      const prev = poly[poly.length - 1];
+      if (!prev || Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) > 1.5) poly.push(pts[i]);
+    }
+    if (poly.length > 3 && Math.hypot(poly[0].x - poly[poly.length - 1].x, poly[0].y - poly[poly.length - 1].y) < 2.0) poly.pop();
+    if (poly.length < 3) return res;
+    const idx = poly.map((_, i) => i);
+    let area = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      area += (b.x - a.x) * (b.y + a.y);
+    }
+    if (area > 0) idx.reverse();
+    const inTri = (p, a, b, c) => {
+      const c1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+      const c2 = (c.x - b.x) * (p.y - b.y) - (c.y - b.y) * (p.x - b.x);
+      const c3 = (a.x - c.x) * (p.y - c.y) - (a.y - c.y) * (p.x - c.x);
+      return (c1 >= 0 && c2 >= 0 && c3 >= 0) || (c1 <= 0 && c2 <= 0 && c3 <= 0);
+    };
+    let guard = 0;
+    while (idx.length > 3 && guard < 18000) {
+      guard++;
+      let earFound = false;
+      for (let i = 0; i < idx.length; i++) {
+        const i0 = idx[(i + idx.length - 1) % idx.length], i1 = idx[i], i2 = idx[(i + 1) % idx.length];
+        const a = poly[i0], b = poly[i1], c = poly[i2];
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 1e-6) continue;
+        let ok = true;
+        for (let j = 0; j < idx.length; j++) {
+          const k = idx[j];
+          if (k === i0 || k === i1 || k === i2) continue;
+          if (inTri(poly[k], a, b, c)) { ok = false; break; }
+        }
+        if (ok) { res.push([a, b, c]); idx.splice(i, 1); earFound = true; break; }
+      }
+      if (!earFound) break;
+    }
+    if (idx.length === 3) res.push([poly[idx[0]], poly[idx[1]], poly[idx[2]]]);
+    return res;
+  },
+  buildCityMesh(world) {
+    const v = new Array();
+    const waterVerts = new Array();
+    const upNorm = v3(0, 1, 0);
+    const season = Env.season;
+
+    const groundCol = season === 'winter' ? [0.85, 0.89, 0.93] : (season === 'autumn' ? [0.35, 0.30, 0.21] : [0.22, 0.29, 0.24]);
+    this.pushQuad(v, [-4500, -0.05, -4500], [4500, -0.05, -4500], [4500, -0.05, 4500], [-4500, -0.05, 4500], upNorm, 1, 1, groundCol);
+
+    const waterCol = season === 'winter' ? [0.68, 0.84, 0.94] : [0.85, 0.96, 1.0];
+    for (const w of world.water) {
+      if (w.isLine) {
+        const halfRiver = w.riverWidth || 45;
+        for (let i = 0; i < w.pts.length - 1; i++) {
+          const a = w.pts[i], b = w.pts[i + 1];
+          const dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz) || 1;
+          const nx = -dz / l * halfRiver, nz = dx / l * halfRiver;
+          this.pushQuad(waterVerts, [a.x - nx, 0.04, a.y - nz], [a.x + nx, 0.04, a.y + nz], [b.x + nx, 0.04, b.y + nz], [b.x - nx, 0.04, b.y - nz], upNorm, l / 18, 4, waterCol);
+        }
+      } else {
+        const tris = this.triangulate(w.pts);
+        for (const t of tris) {
+          this.pushTri(waterVerts, [t[0].x, 0.04, t[0].y], [t[1].x, 0.04, t[1].y], [t[2].x, 0.04, t[2].y], upNorm, [t[0].x / 20, t[0].y / 20], [t[1].x / 20, t[1].y / 20], [t[2].x / 20, t[2].y / 20], waterCol);
+        }
+      }
+    }
+
+    const parkCol = season === 'winter' ? [0.88, 0.92, 0.96] : (season === 'autumn' ? [0.46, 0.36, 0.18] : [0.14, 0.44, 0.21]);
+    for (const pk of world.parks) {
+      const tris = this.triangulate(pk.pts);
+      for (const t of tris) this.pushTri(v, [t[0].x, 0.02, t[0].y], [t[1].x, 0.02, t[1].y], [t[2].x, 0.02, t[2].y], upNorm, [0, 0], [0, 0], [0, 0], parkCol);
+      const areaW = pk.maxX - pk.minX, areaH = pk.maxY - pk.minY;
+if (areaW > 18 && areaH > 18) {
+const count = Math.min(35, Math.floor((areaW * areaH) / 650));
+for (let k = 0; k < count; k++) {
+const rx = pk.minX + ((k * 73) % 100) / 100 * areaW;
+const rz = pk.minY + ((k * 41) % 100) / 100 * areaH;
+if (Game.inPoly(rx, rz, pk.pts)) {
+if (k % 3 === 0) this.addBush(v, rx, rz, season);
+else this.addTree(v, rx, rz, 0.9 + (k % 3) * 0.25, season);
+}
+}
+}
+}
+world.lamps = new Array();
+const adColors = [
+[0.95, 0.25, 0.20], [0.15, 0.65, 0.95], [0.98, 0.80, 0.10], [0.20, 0.78, 0.40]
+];
+let roadIdx = 0;
+for (const r of world.roads) {
+roadIdx++;
+const col = r.isFoot ? [0.44, 0.47, 0.52] : (season === 'winter' ? [0.32, 0.36, 0.42] : [0.18, 0.20, 0.24]);
+const hw = (r.width + (r.isBridge ? 2.5 : 0)) / 2;
+const totalLen = r.totalLen || 1;
+let accLen = 0;
+for (let i = 0; i < r.pts.length - 1; i++) {
+const a = r.pts[i], b = r.pts[i + 1];
+const dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz) || 1;
+const nx = -dz / l * hw, nz = dx / l * hw;
+const ang = Math.atan2(dz, dx);
+let y1 = r.isFoot ? 0.06 : 0.09;
+let y2 = y1;
+if (r.isBridge) {
+y1 = world.bridgeHeightAt(accLen, totalLen, a.x, a.y);
+y2 = world.bridgeHeightAt(accLen + l, totalLen, b.x, b.y);
+}
+this.pushQuad(v, [a.x - nx, y1, a.y - nz], [a.x + nx, y1, a.y + nz], [b.x + nx, y2, b.y + nz], [b.x - nx, y2, b.y - nz], upNorm, 1, 1, col);
+if (!r.isFoot && !r.isBridge && r.width >= 8 && i % 3 === 0) {
+const lx = a.x + nx * 1.18, lz = a.y + nz * 1.18;
+this.pushBox(v, lx, 0, lz, 0.22, 6.2, 0.22, ang, [0.35, 0.38, 0.42]);
+this.pushBox(v, lx - nx * 0.16, 6.1, lz - nz * 0.16, 0.35, 0.20, 1.4, ang, [0.55, 0.58, 0.62]);
+world.lamps.push({ x: lx - nx * 0.22, z: lz - nz * 0.22 });
+if (roadIdx % 4 === 0 && i % 6 === 0) {
+const bx = a.x - nx * 1.35, bz = a.y - nz * 1.35;
+this.pushBox(v, bx, 0, bz, 0.35, 4.2, 0.35, ang, [0.25, 0.28, 0.32]);
+this.pushBox(v, bx, 4.2, bz, 0.25, 2.4, 4.6, ang + 0.4, [0.92, 0.94, 0.96]);
+this.pushBox(v, bx, 4.35, bz, 0.29, 2.0, 4.2, ang + 0.4, adColors[(roadIdx + i) % adColors.length]);
+}
+}
+if (r.isBridge) {
+const midY = (y1 + y2) / 2;
+const midX = (a.x + b.x) / 2, midZ = (a.y + b.y) / 2;
+this.pushBox(v, midX, midY - 0.65, midZ, l + 0.6, 0.65, hw * 2 + 0.8, ang, [0.46, 0.49, 0.54]);
+this.pushBox(v, midX - nx * 0.96, midY, midZ - nz * 0.96, l + 0.3, 1.05, 0.35, ang, [0.75, 0.78, 0.82]);
+this.pushBox(v, midX + nx * 0.96, midY, midZ + nz * 0.96, l + 0.3, 1.05, 0.35, ang, [0.75, 0.78, 0.82]);
+if (y1 > 1.2 && i % 2 === 0) this.pushBox(v, a.x, 0, a.y, 1.8, y1, hw * 1.7, ang, [0.38, 0.41, 0.46]);
+}
+accLen += l;
+}
+}
+for (const t of world.trees) this.addTree(v, t.x, t.y, 1.0, season);
+const wallStdVerts = new Array();
+const wallHistVerts = new Array();
+const roofVerts = new Array();
+const roofCol = season === 'winter' ? [0.92, 0.95, 0.98] : [0.28, 0.30, 0.34];
+const histRoofCol = season === 'winter' ? [0.92, 0.95, 0.98] : [0.45, 0.22, 0.18];
+const paletteStd = [[0.95, 0.92, 0.86], [0.85, 0.87, 0.90], [0.92, 0.82, 0.74], [0.82, 0.84, 0.80]];
+const paletteHist = [[0.96, 0.89, 0.76], [0.92, 0.83, 0.72], [0.88, 0.85, 0.78]];
+for (let idx = 0; idx < world.buildings.length; idx++) {
+const b = world.buildings[idx];
+const st = (b.street || '').toLowerCase();
+const isHistoric = st.includes('соборн') || st.includes('адміраль') || st.includes('велика морськ') || st.includes('спаськ') || st.includes('нікольськ') || st.includes('лягіна');
+const lv = parseInt(b.levels) || (isHistoric ? 3 : (b.name ? 4 : 5));
+const h = Math.max(4.2, lv * 3.2);
+const col = isHistoric ? paletteHist[idx % paletteHist.length] : paletteStd[idx % paletteStd.length];
+const targetWall = isHistoric ? wallHistVerts : wallStdVerts;
+for (let i = 0; i < b.pts.length; i++) {
+const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length];
+const len = Math.hypot(c.x - a.x, c.y - a.y);
+if (len < 0.3) continue;
+const nx = (c.y - a.y) / len, nz = -(c.x - a.x) / len;
+this.pushQuad(targetWall, [a.x, 0, a.y], [c.x, 0, c.y], [c.x, h, c.y], [a.x, h, a.y], [nx, 0.15, nz], len / 4.5, h / 3.2, col);
+}
+const rTris = this.triangulate(b.pts);
+for (const t of rTris) {
+this.pushTri(roofVerts, [t[0].x, h, t[0].y], [t[1].x, h, t[1].y], [t[2].x, h, t[2].y], upNorm, [0, 0], [0, 0], [0, 0], isHistoric ? histRoofCol : roofCol);
+}
+}
+this.bufEnv = this.upload(new Float32Array(v.concat(roofVerts)));
+this.cntEnv = (v.length + roofVerts.length) / 12;
+this.bufWater = this.upload(new Float32Array(waterVerts));
+this.cntWater = waterVerts.length / 12;
+this.bufWallsStd = this.upload(new Float32Array(wallStdVerts));
+this.cntWallsStd = wallStdVerts.length / 12;
+this.bufWallsHist = this.upload(new Float32Array(wallHistVerts));
+this.cntWallsHist = wallHistVerts.length / 12;
+},
+upload(arr) {
+const gl = this.gl, b = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, b);
+gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+return b;
+},
+bindBuf(buf, tex) {
+const gl = this.gl, p = this.prog, stride = 48;
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+const attr = (name, size, off) => { const loc = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off); };
+attr('aPos', 3, 0); attr('aNorm', 3, 12); attr('aUV', 2, 24); attr('aCol', 4, 32);
+gl.bindTexture(gl.TEXTURE_2D, tex);
+},
+projectToScreen(x, y, z, w, h) {
+const m = this.lastMVP;
+if (!m) return null;
+const cx = m[0] * x + m[4] * y + m[8] * z + m[12];
+const cy = m[1] * x + m[5] * y + m[9] * z + m[13];
+const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+if (cw <= 0.1) return { x: w / 2 - (cx / Math.abs(cw || 1)) * w * 0.45, y: h - 42, behind: true };
+const nx = cx / cw, ny = cy / cw;
+return { x: (nx * 0.5 + 0.5) * w, y: (-ny * 0.5 + 0.5) * h, behind: nx < -1 || nx > 1 || ny < -1 || ny > 1 };
+},
+drawVehicleModel(dyn, fxList, x, y, z, ang, vType, subStyle, bodyCol, isNight, braking) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const isLong = (vType === 'bus' || vType === 'trolley' || vType === 'tram' || vType === 'fire');
+const isVan = (vType === 'marshrutka' || vType === 'ambulance');
+const isCourier = vType === 'courier';
+const isPolice = vType === 'police';
+const len = isLong ? (vType === 'fire' ? 8.2 : 10.6) : (isVan ? 6.5 : (isCourier ? 4.8 : 4.65));
+const wid = isLong ? (vType === 'fire' ? 2.55 : 2.52) : (isVan ? 2.22 : (isCourier ? 1.82 : 2.02));
+const hgt = isLong ? (vType === 'fire' ? 3.05 : 2.65) : (isVan ? 2.20 : (isCourier ? 1.75 : 1.52));
+this.pushBox(dyn, x, y - 0.31, z, len + 0.3, 0.03, wid + 0.3, ang, [0.06, 0.08, 0.10, 0.72]);
+if (vType === 'marshrutka') {
+for (const wx of [2.1, -2.0]) for (const wz of [-0.98, 0.98]) {
+this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.74, 0.28, ang, [0.10, 0.11, 0.13]);
+}
+if (subStyle === 0) {
+this.pushBox(dyn, x - 0.55 * ca, y, z - 0.55 * sa, 5.4, hgt, wid, ang, [0.98, 0.80, 0.06]);
+this.pushBox(dyn, x + 2.55 * ca, y, z + 2.55 * sa, 1.25, 1.05, wid * 0.92, ang, [0.98, 0.80, 0.06]);
+this.pushBox(dyn, x + 3.18 * ca, y - 0.05, z + 3.18 * sa, 0.20, 0.45, wid * 0.95, ang, [0.42, 0.45, 0.50]);
+this.pushBox(dyn, x - 0.45 * ca, y + 1.15, z - 0.45 * sa, 5.1, 0.85, wid + 0.03, ang, [0.12, 0.16, 0.22]);
+this.pushBox(dyn, x + 2.05 * ca, y + 1.08, z + 2.05 * sa, 0.12, 0.32, 0.85, ang, [0.98, 0.98, 1.0]);
+} else {
+const vanCol = subStyle === 1 ? [0.75, 0.12, 0.15] : [0.94, 0.95, 0.97];
+this.pushBox(dyn, x - 0.35 * ca, y, z - 0.35 * sa, 5.8, hgt * 0.96, wid, ang, vanCol);
+this.pushBox(dyn, x + 2.75 * ca, y, z + 2.75 * sa, 1.05, 1.0, wid * 0.94, ang, vanCol);
+this.pushBox(dyn, x + 3.28 * ca, y - 0.05, z + 3.28 * sa, 0.20, 0.44, wid * 0.96, ang, [0.12, 0.14, 0.16]);
+this.pushBox(dyn, x - 0.40 * ca, y + 1.12, z - 0.40 * sa, 5.4, 0.78, wid + 0.03, ang, [0.10, 0.14, 0.20]);
+}
+} else if (vType === 'trolley') {
+for (const wx of [3.2, -3.2]) for (const wz of [-1.12, 1.12]) {
+this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.95, 0.90, 0.32, ang, [0.10, 0.11, 0.13]);
+}
+if (subStyle === 0) {
+this.pushBox(dyn, x, y, z, len, hgt * 0.42, wid, ang, [0.14, 0.56, 0.95]);
+this.pushBox(dyn, x, y + hgt * 0.42, z, len - 0.08, hgt * 0.54, wid - 0.04, ang, [0.09, 0.11, 0.15]);
+this.pushBox(dyn, x, y + hgt * 0.96, z, len - 0.3, 0.14, wid - 0.2, ang, [0.14, 0.56, 0.95]);
+this.pushBox(dyn, x - 3.6 * ca, y + 0.25, z - 3.6 * sa, 2.2, hgt * 0.68, wid + 0.03, ang, [0.92, 0.22, 0.62]);
+this.pushBox(dyn, x + 5.31 * ca, y + 1.95, z + 5.31 * sa, 0.08, 0.30, 1.8, ang, [0.98, 0.62, 0.12]);
+} else if (subStyle === 1) {
+this.pushBox(dyn, x, y, z, len, hgt, wid, ang, [0.12, 0.48, 0.88]);
+this.pushBox(dyn, x, y + 0.95, z, len + 0.03, 0.34, wid + 0.03, ang, [0.95, 0.97, 1.0]);
+this.pushBox(dyn, x, y + 1.38, z, len - 0.2, 1.05, wid + 0.02, ang, [0.14, 0.20, 0.28]);
+} else {
+this.pushBox(dyn, x, y, z, len, hgt, wid, ang, [0.78, 0.14, 0.18]);
+this.pushBox(dyn, x, y + 0.85, z, len + 0.03, 0.55, wid + 0.03, ang, [0.95, 0.97, 1.0]);
+this.pushBox(dyn, x, y + 1.45, z, len - 0.2, 0.98, wid + 0.02, ang, [0.14, 0.20, 0.28]);
+}
+this.pushBox(dyn, x - 1.2 * ca - 0.35 * sa, y + hgt, z - 1.2 * sa + 0.35 * ca, 4.2, 1.35, 0.08, ang - 0.16, [0.22, 0.25, 0.30]);
+this.pushBox(dyn, x - 1.2 * ca + 0.35 * sa, y + hgt, z - 1.2 * sa - 0.35 * ca, 4.2, 1.35, 0.08, ang - 0.16, [0.22, 0.25, 0.30]);
+} else if (vType === 'tram') {
+if (subStyle === 0) {
+this.pushBox(dyn, x, y, z, len, hgt * 0.48, wid, ang, [0.94, 0.92, 0.84]);
+this.pushBox(dyn, x, y + hgt * 0.44, z, len + 0.03, 0.22, wid + 0.03, ang, [0.85, 0.16, 0.18]);
+this.pushBox(dyn, x, y + hgt * 0.52, z, len, hgt * 0.48, wid, ang, [0.12, 0.26, 0.58]);
+this.pushBox(dyn, x, y + hgt * 0.56, z, len - 0.3, 0.92, wid + 0.02, ang, [0.12, 0.18, 0.26]);
+} else if (subStyle === 1) {
+this.pushBox(dyn, x, y, z, len, hgt * 0.48, wid, ang, [0.14, 0.54, 0.92]);
+this.pushBox(dyn, x, y + hgt * 0.46, z, len + 0.03, 0.18, wid + 0.03, ang, [0.14, 0.65, 0.30]);
+this.pushBox(dyn, x, y + hgt * 0.52, z, len, hgt * 0.48, wid, ang, [0.94, 0.96, 0.98]);
+this.pushBox(dyn, x, y + hgt * 0.56, z, len - 0.3, 0.92, wid + 0.02, ang, [0.12, 0.18, 0.26]);
+} else {
+this.pushBox(dyn, x, y, z, len, hgt * 0.58, wid, ang, [0.96, 0.78, 0.08]);
+this.pushBox(dyn, x, y + 0.38, z, len + 0.03, 0.20, wid + 0.03, ang, [0.96, 0.98, 1.0]);
+this.pushBox(dyn, x, y + hgt * 0.58, z, len - 0.1, hgt * 0.42, wid - 0.04, ang, [0.42, 0.47, 0.52]);
+this.pushBox(dyn, x, y + hgt * 0.56, z, len - 0.4, 0.88, wid + 0.02, ang, [0.12, 0.18, 0.26]);
+}
+this.pushBox(dyn, x + 1.5 * ca, y + hgt, z + 1.5 * sa, 1.5, 1.15, 1.25, ang, [0.25, 0.28, 0.32]);
+this.pushBox(dyn, x + 1.5 * ca, y + hgt + 1.12, z + 1.5 * sa, 0.35, 0.10, 1.65, ang, [0.25, 0.28, 0.32]);
+ } else if (vType === 'courier') {
+const yellow = c3(0.98, 0.78, 0.04);
+for (const wx of [1.45, -1.45]) for (const wz of [-0.88, 0.88]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.72, 0.26, ang, tireCol);
+this.pushBox(dyn, x - 0.15 * ca, y, z - 0.15 * sa, 3.0, 0.72, 1.82, ang, yellow);
+this.pushBox(dyn, x - 0.15 * ca, y + 0.72, z - 0.15 * sa, 2.85, 0.72, 1.72, ang, yellow);
+this.pushBox(dyn, x + 1.58 * ca, y + 0.48, z + 1.58 * sa, 1.1, 0.78, 1.76, ang, yellow);
+this.pushBox(dyn, x + 1.62 * ca, y + 0.78, z + 1.62 * sa, 0.92, 0.48, 1.62, ang, glassCol);
+this.pushBox(dyn, x - 0.48 * ca, y + 0.72, z - 0.48 * sa, 2.15, 0.08, 1.76, ang, c3(0.92, 0.94, 0.96));
+} else if (vType === 'police') {
+for (const wx of [1.45, -1.45]) for (const wz of [-0.88, 0.88]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.72, 0.26, ang, tireCol);
+this.pushBox(dyn, x, y, z, 4.65, 0.72, 2.02, ang, c3(0.93, 0.95, 0.97));
+this.pushBox(dyn, x - 0.10 * ca, y + 0.72, z - 0.10 * sa, 2.55, 0.66, 1.78, ang, c3(0.93, 0.95, 0.97));
+this.pushBox(dyn, x - 0.10 * ca, y + 0.78, z - 0.10 * sa, 2.58, 0.52, 1.68, ang, glassCol);
+this.pushBox(dyn, x + 0.25 * ca, y + 0.78, z + 0.25 * sa, 2.0, 0.18, 2.05, ang, c3(0.08, 0.24, 0.62));
+this.pushBox(dyn, x - 0.1 * ca, y + 1.48, z - 0.1 * sa, 0.95, 0.16, 0.36, ang, c3(0.10, 0.35, 0.95));
+this.pushBox(dyn, x + 0.45 * ca, y + 1.48, z + 0.45 * sa, 0.95, 0.16, 0.36, ang, c3(0.95, 0.12, 0.12));
+} else if (vType === 'ambulance') {
+for (const wx of [2.1, -2.0]) for (const wz of [-0.98, 0.98]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.78, 0.74, 0.28, ang, tireCol);
+this.pushBox(dyn, x - 0.2 * ca, y, z - 0.2 * sa, 5.7, 1.25, 2.18, ang, c3(0.96, 0.97, 0.98));
+this.pushBox(dyn, x - 0.2 * ca, y + 1.20, z - 0.2 * sa, 5.35, 0.72, 2.12, ang, glassCol);
+this.pushBox(dyn, x - 0.2 * ca, y + 0.55, z - 0.2 * sa, 5.75, 0.25, 2.22, ang, c3(0.86, 0.10, 0.12));
+this.pushBox(dyn, x - 0.1 * ca, y + 2.00, z - 0.1 * sa, 0.9, 0.16, 0.40, ang, c3(0.12, 0.42, 0.95));
+} else if (vType === 'fire') {
+for (const wx of [2.5, -2.5, 0]) for (const wz of [-1.12, 1.12]) this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.98, 0.88, 0.30, ang, tireCol);
+this.pushBox(dyn, x, y, z, 8.0, 1.05, 2.5, ang, c3(0.78, 0.08, 0.06));
+this.pushBox(dyn, x - 0.25 * ca, y + 1.05, z - 0.25 * sa, 4.9, 1.45, 2.42, ang, c3(0.78, 0.08, 0.06));
+this.pushBox(dyn, x - 0.25 * ca, y + 1.12, z - 0.25 * sa, 4.6, 0.95, 2.34, ang, glassCol);
+this.pushBox(dyn, x + 2.3 * ca, y + 1.0, z + 2.3 * sa, 0.25, 1.7, 2.5, ang, c3(0.74, 0.76, 0.78));
+this.pushBox(dyn, x - 1.4 * ca, y + 2.0, z - 1.4 * sa, 4.8, 0.16, 0.18, ang, c3(0.82, 0.84, 0.86));
+} else if (vType === 'bus') {
+for (const wx of [3.2, -3.2]) for (const wz of [-1.12, 1.12]) {
+this.pushBox(dyn, x + wx * ca - wz * sa, y - 0.35, z + wx * sa + wz * ca, 0.95, 0.90, 0.32, ang, [0.10, 0.11, 0.13]);
+}
+this.pushBox(dyn, x, y, z, len, hgt * 0.55, wid, ang, bodyCol);
+this.pushBox(dyn, x, y + hgt * 0.55, z, len - 0.15, hgt * 0.45, wid - 0.06, ang, [0.94, 0.96, 0.98]);
+this.pushBox(dyn, x, y + hgt * 0.58, z, len - 0.1, hgt * 0.34, wid + 0.02, ang, [0.12, 0.18, 0.26]);
+} else {
+const wx = [1.35, 1.35, -1.35, -1.35], wz = [-1.02, 1.02, -1.02, 1.02];
+for (let i = 0; i < 4; i++) {
+this.pushBox(dyn, x + wx[i] * ca - wz[i] * sa, y - 0.35, z + wx[i] * sa + wz[i] * ca, 0.78, 0.72, 0.28, ang, [0.10, 0.11, 0.13]);
+}
+this.pushBox(dyn, x, y, z, 4.5, 0.72, 2.04, ang, bodyCol);
+this.pushBox(dyn, x + 2.28 * ca, y - 0.05, z + 2.28 * sa, 0.22, 0.52, 2.08, ang, [0.16, 0.18, 0.22]);
+this.pushBox(dyn, x - 2.28 * ca, y - 0.05, z - 2.28 * sa, 0.22, 0.52, 2.08, ang, [0.16, 0.18, 0.22]);
+const cabX = x - 0.25 * ca, cabZ = z - 0.25 * sa;
+this.pushBox(dyn, cabX, y + 0.72, cabZ, 2.35, 0.68, 1.76, ang, bodyCol);
+this.pushBox(dyn, cabX, y + 0.76, cabZ, 2.42, 0.54, 1.62, ang, [0.11, 0.16, 0.24]);
+}
+const frontX = len / 2 + 0.02;
+const headCol = isNight ? [1.0, 0.98, 0.85] : [0.85, 0.88, 0.92];
+for (const side of [-wid * 0.34, wid * 0.34]) {
+const fx = x + frontX * ca - side * sa, fz = z + frontX * sa + side * ca;
+this.pushBox(dyn, fx, y + 0.35, fz, 0.12, 0.22, 0.38, ang, headCol);
+if (isNight && fxList) {
+const beamLen = 22.0, spread = 4.2;
+const pO = [fx, y + 0.28, fz];
+const pL = [fx + beamLen * ca - (side + spread) * sa, y - 0.26, fz + beamLen * sa + (side + spread) * ca];
+const pR = [fx + beamLen * ca - (side - spread) * sa, y - 0.26, fz + beamLen * sa + (side - spread) * ca];
+const pT = [fx + beamLen * 0.85 * ca - side * sa, y + 1.35, fz + beamLen * 0.85 * sa + side * ca];
+const cN = [1.0, 0.96, 0.75, 0.42], cF = [1.0, 0.96, 0.75, 0.0];
+this.pushTri(fxList, pO, pL, pR, [0, 1, 0], [0, 0], [1, 0], [1, 1], cN, cF, cF);
+this.pushTri(fxList, pO, pL, pT, [0, 1, 0], [0, 0], [1, 0], [1, 1], cN, cF, cF);
+this.pushTri(fxList, pO, pT, pR, [0, 1, 0], [0, 0], [1, 0], [1, 1], cN, cF, cF);
+}
+const rx = x - frontX * ca - side * sa, rz = z - frontX * sa + side * ca;
+this.pushBox(dyn, rx, y + 0.38, rz, 0.12, 0.20, 0.42, ang, braking ? [1.0, 0.12, 0.12] : [0.55, 0.08, 0.08]);
+}
+},
+drawBoatModel(dyn, x, z, ang, isBigShip) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const len = isBigShip ? 22.0 : 9.5;
+const wid = isBigShip ? 5.2 : 2.8;
+this.pushBox(dyn, x, 0.1, z, len, isBigShip ? 1.8 : 0.9, wid, ang, isBigShip ? [0.15, 0.22, 0.35] : [0.92, 0.94, 0.96]);
+this.pushBox(dyn, x + len * 0.45 * ca, 0.2, z + len * 0.45 * sa, len * 0.25, isBigShip ? 1.6 : 0.8, wid * 0.65, ang, [0.85, 0.22, 0.18]);
+this.pushBox(dyn, x - len * 0.08 * ca, isBigShip ? 1.9 : 1.0, z - len * 0.08 * sa, len * 0.55, isBigShip ? 2.2 : 1.2, wid * 0.78, ang, [0.96, 0.98, 1.0]);
+this.pushBox(dyn, x - len * 0.08 * ca, isBigShip ? 2.2 : 1.2, z - len * 0.08 * sa, len * 0.50, isBigShip ? 1.1 : 0.65, wid * 0.81, ang, [0.12, 0.22, 0.34]);
+this.pushBox(dyn, x - len * 0.65 * ca, 0.06, z - len * 0.65 * sa, len * 0.7, 0.05, wid * 0.85, ang, [0.85, 0.96, 1.0, 0.65]);
+},
+drawHumanModel(dyn, x, y, z, ang, shirtCol, walkPhase, isCourier) {
+const ca = Math.cos(ang), sa = Math.sin(ang);
+const sw = Math.sin(walkPhase) * 0.28;
+this.pushBox(dyn, x, y + 0.03, z, 0.8, 0.03, 0.8, 0, [0.06, 0.08, 0.10, 0.65]);
+this.pushBox(dyn, x + sw * ca + 0.14 * sa, y, z + sw * sa - 0.14 * ca, 0.22, 0.78, 0.20, ang, [0.16, 0.22, 0.34]);
+this.pushBox(dyn, x - sw * ca - 0.14 * sa, y, z - sw * sa + 0.14 * ca, 0.22, 0.78, 0.20, ang, [0.16, 0.22, 0.34]);
+this.pushBox(dyn, x, y + 0.78, z, 0.34, 0.62, 0.54, ang, shirtCol);
+if (isCourier) this.pushBox(dyn, x - 0.28 * ca, y + 0.86, z - 0.28 * sa, 0.28, 0.50, 0.44, ang, [0.98, 0.80, 0.08]);
+this.pushBox(dyn, x - sw * ca - 0.34 * sa, y + 0.82, z - sw * sa + 0.34 * ca, 0.18, 0.54, 0.16, ang, shirtCol);
+this.pushBox(dyn, x + sw * ca + 0.34 * sa, y + 0.82, z + sw * sa - 0.34 * ca, 0.18, 0.54, 0.16, ang, shirtCol);
+this.pushBox(dyn, x, y + 1.42, z, 0.28, 0.30, 0.28, ang, [0.94, 0.78, 0.66]);
+this.pushBox(dyn, x, y + 1.66, z, 0.30, 0.10, 0.30, ang, [0.22, 0.16, 0.12]);
+},
+render(canvas, state) {
+const gl = this.gl;
+const light = Env.getLighting();
+gl.viewport(0, 0, canvas.width, canvas.height);
+gl.clearColor(light.sky[0], light.sky[1], light.sky[2], 1);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+if (!this.bufEnv) return;
+const ref = state.inCar ? state.car : state.player;
+const baseY = state.inCar ? state.car.yH : state.player.yH;
+const dist = state.camMode === 0 ? 14 : (state.camMode === 1 ? 28 : 55);
+const height = (state.camMode === 0 ? 6.5 : (state.camMode === 1 ? 15 : 48)) + baseY;
+const ex = ref.x - Math.cos(ref.angle) * dist;
+const ez = ref.y - Math.sin(ref.angle) * dist;
+const proj = Mat4.persp(1.05, canvas.width / canvas.height, 0.5, 1100);
+const view = Mat4.lookAt(ex, height, ez, ref.x + Math.cos(ref.angle) * 6, 1.8 + baseY, ref.y + Math.sin(ref.angle) * 6);
+const mvp = Mat4.mul(proj, view);
+this.lastMVP = mvp;
+const uUnlit = gl.getUniformLocation(this.prog, 'uUnlit');
+gl.uniformMatrix4fv(gl.getUniformLocation(this.prog, 'uMVP'), false, mvp);
+gl.uniform3fv(gl.getUniformLocation(this.prog, 'uSunDir'), new Float32Array(light.sunDir));
+gl.uniform3fv(gl.getUniformLocation(this.prog, 'uSkyCol'), new Float32Array(light.sky));
+gl.uniform1f(gl.getUniformLocation(this.prog, 'uAmbient'), 0.24 + light.sun * 0.28);
+gl.uniform1f(gl.getUniformLocation(this.prog, 'uFogStart'), light.fogStart);
+gl.uniform1f(gl.getUniformLocation(this.prog, 'uFogEnd'), light.fogEnd);
+gl.uniform1f(uUnlit, 0.0);
+this.bindBuf(this.bufEnv, this.texWhite);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntEnv);
+if (this.cntWater > 0) {
+this.bindBuf(this.bufWater, this.texWater);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntWater);
+}
+this.bindBuf(this.bufWallsStd, light.isNight ? this.texNightFacade : this.texDayFacade);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntWallsStd);
+if (this.cntWallsHist > 0) {
+this.bindBuf(this.bufWallsHist, light.isNight ? this.texNightFacade : this.texHistFacade);
+gl.drawArrays(gl.TRIANGLES, 0, this.cntWallsHist);
+}
+const dyn = new Array();
+const fxList = new Array();
+const c = state.car;
+const carY = state.carInWater ? -0.35 : (0.35 + c.yH);
+const braking = Boolean(Game.keys.KeyS || Game.keys.ArrowDown);
+this.drawVehicleModel(dyn, fxList, c.x, carY, c.y, c.angle, 'car', 0, [0.98, 0.80, 0.08], light.isNight, braking);
+if (state.carInWater) {
+const sp = 3.2 + Math.sin(performance.now() / 120) * 0.6;
+this.pushBox(dyn, c.x, 0.08, c.y, sp, 0.12, sp, performance.now() / 300, [0.90, 0.98, 1.0]);
+}
+if (!state.inCar) {
+const p = state.player;
+const py = state.playerInWater ? -0.85 : p.yH;
+this.drawHumanModel(dyn, p.x, py, p.y, p.angle, [0.14, 0.58, 0.92], p.walkAnim || 0, true);
+}
+for (const tc of Traffic.cars) {
+if (Math.abs(tc.x - ref.x) > 320 || Math.abs(tc.y - ref.y) > 320) continue;
+this.drawVehicleModel(dyn, fxList, tc.x, 0.35 + (tc.yH || 0), tc.y, tc.angle, tc.vType, tc.subStyle, tc.col, light.isNight, tc.braking);
+}
+for (const ped of Traffic.peds) {
+if (Math.abs(ped.x - ref.x) > 220 || Math.abs(ped.y - ref.y) > 220) continue;
+this.drawHumanModel(dyn, ped.x, ped.yH || 0, ped.y, ped.angle, ped.col, ped.anim, false);
+}
+for (const bt of Traffic.boats) {
+if (Math.abs(bt.x - ref.x) > 750 || Math.abs(bt.y - ref.y) > 750) continue;
+this.drawBoatModel(dyn, bt.x, bt.y, bt.angle, bt.isBigShip);
+}
+if (light.isNight) {
+for (const lp of World.lamps) {
+if (Math.abs(lp.x - ref.x) > 220 || Math.abs(lp.z - ref.y) > 220) continue;
+this.pushBox(fxList, lp.x, 5.9, lp.z, 0.7, 0.4, 0.7, 0, [1.0, 0.92, 0.65, 0.95]);
+this.pushBox(fxList, lp.x, 0.12, lp.z, 6.5, 0.05, 6.5, 0, [1.0, 0.90, 0.55, 0.24]);
+}
+}
+const sunX = ref.x + light.sunDir[0] * 550;
+const sunY = Math.max(45, light.sunDir[1] * 420);
+const sunZ = ref.y + light.sunDir[2] * 550;
+if (!light.isNight) {
+this.pushBox(fxList, sunX, sunY, sunZ, 34, 34, 34, 0.4, [1.0, 0.94, 0.55, 0.95]);
+this.pushBox(fxList, sunX, sunY, sunZ, 48, 48, 48, 0.9, [1.0, 0.90, 0.45, 0.25]);
+} else {
+this.pushBox(fxList, sunX, sunY, sunZ, 24, 24, 24, 0.2, [0.90, 0.94, 1.0, 0.92]);
+}
+const cloudAlpha = Env.weather === 'clear' ? 0.78 : 0.92;
+const cloudShade = light.isNight ? 0.35 : (Env.weather === 'rain' ? 0.65 : 0.98);
+for (const cl of Env.clouds) {
+if (Math.abs(cl.x - ref.x) > 850 || Math.abs(cl.z - ref.y) > 850) continue;
+this.pushBox(fxList, cl.x, cl.y, cl.z, cl.w, 6.5, cl.d, 0, [cloudShade, cloudShade, cloudShade + 0.02, cloudAlpha]);
+this.pushBox(fxList, cl.x + cl.w * 0.15, cl.y + 4.5, cl.z - cl.d * 0.1, cl.w * 0.62, 5.5, cl.d * 0.65, 0.2, [cloudShade, cloudShade, cloudShade + 0.02, cloudAlpha * 0.85]);
+}
+if (Env.weather === 'rain' || Env.weather === 'snow') {
+const pCol = Env.weather === 'rain' ? [0.68, 0.84, 1.0, 0.75] : [1.0, 1.0, 1.0, 0.9];
+const pw = Env.weather === 'rain' ? 0.06 : 0.18;
+const ph = Env.weather === 'rain' ? 0.85 : 0.18;
+for (const pt of Env.particles) this.pushBox(fxList, ref.x + pt.dx, pt.y + baseY, ref.y + pt.dz, pw, ph, pw, 0, pCol);
+}
+if (state.order) {
+const t = state.order.stage === 'pickup' ? state.order.pickup : state.order.dropoff;
+const mCol = state.order.stage === 'pickup' ? [0.98, 0.80, 0.08, 0.95] : [0.13, 0.80, 0.38, 0.95];
+const dirAng = Math.atan2(t.y - ref.y, t.x - ref.x);
+const bob = Math.sin(performance.now() / 220) * 0.2;
+const ax = ref.x + Math.cos(dirAng) * 2.2, az = ref.y + Math.sin(dirAng) * 2.2;
+this.pushBox(dyn, ref.x, 3.3 + baseY + bob, ref.y, 2.4, 0.25, 0.35, dirAng, mCol);
+this.pushBox(dyn, ax, 3.25 + baseY + bob, az, 0.8, 0.35, 0.9, dirAng + 0.78, mCol);
+const w = 1.8 + Math.sin(performance.now() / 180) * 0.45;
+this.pushBox(fxList, t.x, 0, t.y, w, 120, w, performance.now() / 700, [mCol[0], mCol[1], mCol[2], 0.65]);
+this.pushBox(dyn, t.x, 0.15, t.y, 9.0, 0.25, 9.0, 0, mCol);
+}
+if (dyn.length > 0) {
+const dbuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, dbuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn), gl.STREAM_DRAW);
+this.bindBuf(dbuf, this.texWhite);
+gl.drawArrays(gl.TRIANGLES, 0, dyn.length / 12);
+gl.deleteBuffer(dbuf);
+}
+if (fxList.length > 0) {
+gl.uniform1f(uUnlit, 1.0);
+gl.depthMask(false);
+const fbuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fxList), gl.STREAM_DRAW);
+this.bindBuf(fbuf, this.texWhite);
+gl.drawArrays(gl.TRIANGLES, 0, fxList.length / 12);
+gl.deleteBuffer(fbuf);
+gl.depthMask(true);
+}
+}
+};
+const Traffic = {
+cars: new Array(), peds: new Array(), boats: new Array(),
+carRoads: new Array(), pedRoads: new Array(),
+init() {
+this.cars = new Array(); this.peds = new Array(); this.boats = new Array();
+this.carRoads = World.roads.filter(r => !r.isFoot && r.pts.length >= 2);
+const mainRoads = this.carRoads.filter(r => r.width >= 9);
+const footRoads = World.roads.filter(r => r.isFoot && r.pts.length >= 2);
+this.pedRoads = footRoads.length > 5 ? footRoads : this.carRoads;
+const carColors = [
+[0.92, 0.94, 0.96], [0.16, 0.18, 0.22], [0.78, 0.16, 0.18],
+[0.18, 0.44, 0.78], [0.55, 0.58, 0.62], [0.14, 0.56, 0.34]
+];
+const shirtColors = [
+[0.85, 0.24, 0.24], [0.22, 0.52, 0.85], [0.24, 0.68, 0.36],
+[0.92, 0.85, 0.25], [0.65, 0.32, 0.78], [0.95, 0.52, 0.18]
+];
+if (this.carRoads.length > 0) {
+for (let i = 0; i < 150; i++) {
+let vType = 'car', subStyle = i % 5, col = carColors[i % carColors.length], pool = this.carRoads;
+if (i >= 108 && i < 121) {
+vType = 'marshrutka';
+subStyle = i % 3;
+pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 121 && i < 130) {
+vType = 'trolley';
+subStyle = i % 3;
+pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 130 && i < 137) {
+vType = 'tram';
+subStyle = i % 3;
+pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 137 && i < 141) {
+vType = 'bus'; col = [0.14, 0.62, 0.34]; pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i === 141 || i === 142) {
+vType = 'police'; col = [0.93, 0.95, 0.98];
+} else if (i === 143) {
+vType = 'ambulance'; col = [0.96, 0.97, 0.98];
+} else if (i === 144) {
+vType = 'fire'; col = [0.78, 0.08, 0.06]; pool = mainRoads.length ? mainRoads : this.carRoads;
+} else if (i >= 145) {
+vType = 'marshrutka'; subStyle = i % 3; pool = mainRoads.length ? mainRoads : this.carRoads;
+} 
+if (vType === 'trolley' || vType === 'tram' || vType === 'bus') pool = mainRoads.length ? mainRoads : this.carRoads;
+if (vType === 'car') {
+vType = 'bus';
+col = [0.14, 0.62, 0.34];
+pool = mainRoads.length ? mainRoads : this.carRoads;
+}
+const makes = ['Skoda Octavia', 'Honda Civic', 'Toyota Corolla', 'Daewoo Lanos', 'ZAZ Tavria', 'Volkswagen Passat', 'Renault Logan', 'Hyundai Accent'];
+const c = { road: null, pool, seg: 0, t: 0, dir: 1, x: 0, y: 0, yH: 0, angle: 0, vType, subStyle, make: makes[i % makes.length], speed: (vType === 'car' ? (9 + Math.random() * 6) : (vType === 'police' || vType === 'ambulance' ? 11 : 7.5)), braking: false, col };
+this.respawnEntity(c, pool, 0, 0, true);
+this.cars.push(c);
+}
+}
+if (this.pedRoads.length > 0) {
+for (let i = 0; i < 220; i++) {
+const p = { road: null, seg: 0, t: 0, dir: 1, offset: 0, x: 0, y: 0, yH: 0, angle: 0, anim: Math.random() * 6, speed: 1.5 + Math.random() * 1.0, col: shirtColors[i % shirtColors.length] };
+this.respawnEntity(p, this.pedRoads, 0, 0, false);
+this.peds.push(p);
+}
+}
+for (const w of World.water) {
+if ((w.maxX - w.minX) > 120 || (w.maxY - w.minY) > 120) {
+for (let b = 0; b < 4; b++) {
+const rx = w.cx + (Math.random() - 0.5) * (w.maxX - w.minX) * 0.5;
+const rz = w.cy + (Math.random() - 0.5) * (w.maxY - w.minY) * 0.5;
+if (World.pointOverWater(rx, rz)) {
+this.boats.push({ x: rx, y: rz, angle: Math.random() * 6.28, speed: 4.5 + Math.random() * 3, isBigShip: b === 0 });
+}
+}
+}
+}
+},
+respawnEntity(ent, pool, refX, refY, isCar) {
+let chosen = pool[Math.floor(Math.random() * pool.length)];
+for (let attempt = 0; attempt < 18; attempt++) {
+const cand = pool[Math.floor(Math.random() * pool.length)];
+const d = Math.hypot(cand.cx - refX, cand.cy - refY);
+if (d > 45 && d < 300) { chosen = cand; break; }
+}
+ent.road = chosen;
+ent.seg = Math.floor(Math.random() * (chosen.pts.length - 1));
+ent.t = Math.random();
+ent.dir = Math.random() < 0.5 ? 1 : -1;
+const a = chosen.pts[ent.seg], b = chosen.pts[ent.seg + 1] || a;
+ent.x = a.x + (b.x - a.x) * ent.t;
+ent.y = a.y + (b.y - a.y) * ent.t;
+if (!isCar) ent.offset = chosen.isFoot ? (Math.random() - 0.5) * 1.2 : (chosen.width / 2 + 1.2) * (Math.random() < 0.5 ? 1 : -1);
+},
+step(dt, playerRef) {
+for (const c of this.cars) {
+if (Math.hypot(c.x - playerRef.x, c.y - playerRef.y) > 340) this.respawnEntity(c, c.pool, playerRef.x, playerRef.y, true);
+const pts = c.road.pts, a = pts[c.seg], b = pts[c.seg + 1];
+if (!a || !b) continue;
+const segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+const ang = c.dir > 0 ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(a.y - b.y, a.x - b.x);
+c.angle = ang;
+const dxP = playerRef.x - c.x, dyP = playerRef.y - c.y;
+c.braking = Math.hypot(dxP, dyP) < 13 && (dxP * Math.cos(ang) + dyP * Math.sin(ang)) > 0;
+const curSpd = c.braking ? 0 : c.speed;
+c.t += (curSpd * dt * c.dir) / segLen;
+if (c.t >= 1) { c.t = 0; c.seg++; if (c.seg >= pts.length - 1) { c.seg = pts.length - 2; c.dir = -1; c.t = 1; } }
+else if (c.t <= 0) { c.t = 1; c.seg--; if (c.seg < 0) { c.seg = 0; c.dir = 1; c.t = 0; } }
+const p1 = pts[c.seg], p2 = pts[c.seg + 1] || p1;
+const laneOff = c.vType === 'tram' ? 0 : 1.7;
+const sideX = -Math.sin(ang) * laneOff, sideY = Math.cos(ang) * laneOff;
+c.x = p1.x + (p2.x - p1.x) * c.t + sideX;
+c.y = p1.y + (p2.y - p1.y) * c.t + sideY;
+c.yH = World.getRoadElevation(c.x, c.y);
+}
+for (const p of this.peds) {
+if (Math.hypot(p.x - playerRef.x, p.y - playerRef.y) > 240) this.respawnEntity(p, this.pedRoads, playerRef.x, playerRef.y, false);
+const pts = p.road.pts, a = pts[p.seg], b = pts[p.seg + 1];
+if (!a || !b) continue;
+const segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+const ang = p.dir > 0 ? Math.atan2(b.y - a.y, b.x - a.x) : Math.atan2(a.y - b.y, a.x - b.x);
+p.angle = ang; p.anim += p.speed * dt * 4.5;
+p.t += (p.speed * dt * p.dir) / segLen;
+if (p.t >= 1) { p.t = 0; p.seg++; if (p.seg >= pts.length - 1) { p.seg = pts.length - 2; p.dir = -1; p.t = 1; } }
+else if (p.t <= 0) { p.t = 1; p.seg--; if (p.seg < 0) { p.seg = 0; p.dir = 1; p.t = 0; } }
+const p1 = pts[p.seg], p2 = pts[p.seg + 1] || p1;
+p.x = p1.x + (p2.x - p1.x) * p.t - Math.sin(ang) * p.offset;
+p.y = p1.y + (p2.y - p1.y) * p.t + Math.cos(ang) * p.offset;
+p.yH = World.getRoadElevation(p.x, p.y);
+}
+for (const bt of this.boats) {
+const nx = bt.x + Math.cos(bt.angle) * bt.speed * dt;
+const nz = bt.y + Math.sin(bt.angle) * bt.speed * dt;
+if (World.pointOverWater(nx, nz)) { bt.x = nx; bt.y = nz; }
+else { bt.angle += 2.2 + Math.random(); }
+}
+}
+};
+const BigMap = {
+open: false, camX: 0, camY: 0, zoom: 0.45, dragging: false, moved: false, downX: 0, downY: 0, lastX: 0, lastY: 0, pendingTP: null,
+init() {
+const cv = document.getElementById('bigMap');
+cv.addEventListener('pointerdown', e => { this.dragging = true; this.moved = false; this.downX = this.lastX = e.clientX; this.downY = this.lastY = e.clientY; });
+window.addEventListener('pointermove', e => {
+if (!this.dragging || !this.open) return;
+if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 6) this.moved = true;
+this.camX -= (e.clientX - this.lastX) / this.zoom; this.camY -= (e.clientY - this.lastY) / this.zoom;
+this.lastX = e.clientX; this.lastY = e.clientY; this.draw();
+});
+window.addEventListener('pointerup', e => {
+if (this.dragging && this.open && !this.moved && e.target === cv) {
+const wx = this.camX + (e.clientX - cv.width / 2) / this.zoom;
+const wy = this.camY + (e.clientY - cv.height / 2) / this.zoom;
+this.askTeleport(wx, wy);
+}
+this.dragging = false;
+});
+cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.2 : 0.83); }, { passive: false });
+},
+askTeleport(wx, wy) {
+const node = World.nearestNode(wx, wy);
+this.pendingTP = node;
+const street = World.findStreetName(node.x, node.y);
+document.getElementById('tpText').textContent = `Перемістити гравця та авто ${street ? 'на вул. ' + street : 'у вибрану точку'}?`;
+document.getElementById('tpModal').hidden = false;
+this.draw();
+},
+confirmTeleport() {
+if (!this.pendingTP) return;
+const n = this.pendingTP, h = World.getRoadElevation(n.x, n.y);
+Game.state.car = { x: n.x, y: n.y, yH: h, angle: n.angle, speed: 0 };
+Game.state.player = { x: n.x + 2.5, y: n.y, yH: h, angle: n.angle, walkAnim: 0 };
+Game.state.carInWater = false; Game.state.playerInWater = false;
+this.pendingTP = null; document.getElementById('tpModal').hidden = true;
+this.toggle(); Game.msg('⚡ Гравця переміщено!');
+},
+cancelTeleport() { this.pendingTP = null; document.getElementById('tpModal').hidden = true; this.draw(); },
+toggle() {
+if (document.getElementById('hud').hidden) return;
+this.open = !this.open; document.getElementById('bigMapWrap').hidden = !this.open;
+document.getElementById('tpModal').hidden = true; this.pendingTP = null;
+if (this.open) this.centerOnPlayer();
+},
+centerOnPlayer() { const r = Game.state.inCar ? Game.state.car : Game.state.player; this.camX = r.x; this.camY = r.y; this.draw(); },
+zoomBy(factor) { this.zoom = Math.max(0.12, Math.min(3.5, this.zoom * factor)); this.draw(); },
+draw() {
+if (!this.open) return;
+const cv = document.getElementById('bigMap'); cv.width = window.innerWidth; cv.height = window.innerHeight;
+const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+ctx.fillStyle = '#f2efe9'; ctx.fillRect(0, 0, W, H);
+ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(this.zoom, this.zoom); ctx.translate(-this.camX, -this.camY);
+ctx.fillStyle = '#7dd3fc'; ctx.strokeStyle = '#7dd3fc';
+for (const w of World.water) {
+if (w.isLine) { ctx.lineWidth = (w.riverWidth || 45) * 2; ctx.lineCap = 'round'; ctx.beginPath(); w.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
+else { ctx.beginPath(); w.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
+}
+ctx.fillStyle = '#bbf7d0';
+for (const pk of World.parks) { ctx.beginPath(); pk.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); }
+ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+for (const r of World.roads) {
+if (r.isFoot) continue;
+ctx.strokeStyle = r.isBridge ? '#64748b' : '#cbd5e1'; ctx.lineWidth = r.width + (r.isBridge ? 4.5 : 2.5);
+ctx.beginPath(); r.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+ctx.strokeStyle = r.width >= 10 ? '#fde68a' : '#ffffff'; ctx.lineWidth = r.width; ctx.stroke();
+}
+ctx.fillStyle = '#d6d3d1'; ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 0.8;
+for (const b of World.buildings) { ctx.beginPath(); b.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+if (this.zoom >= 0.45) {
+ctx.fillStyle = '#334155'; ctx.font = Math.round(12 / this.zoom) + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+const drawn = new Set();
+for (const r of World.roads) { if (r.streetName && !r.isFoot && !drawn.has(r.streetName)) { drawn.add(r.streetName); ctx.fillText(r.streetName, r.cx, r.cy); } }
+}
+ctx.textAlign = 'center';
+for (const lm of World.landmarks) {
+const r = 10 / this.zoom;
+ctx.fillStyle = lm.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 / this.zoom;
+ctx.beginPath(); ctx.arc(lm.x, lm.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+if (this.zoom >= 0.32) { ctx.fillStyle = '#0f172a'; ctx.font = 'bold ' + Math.round(11 / this.zoom) + 'px system-ui, sans-serif'; ctx.fillText(lm.icon + ' ' + lm.label, lm.x, lm.y - r - 4 / this.zoom); }
+}
+const s = Game.state, ref = s.inCar ? s.car : s.player;
+if (s.order) {
+const target = s.order.stage === 'pickup' ? s.order.pickup : s.order.dropoff;
+ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 3 / this.zoom; ctx.setLineDash([8 / this.zoom, 6 / this.zoom]);
+ctx.beginPath(); ctx.moveTo(ref.x, ref.y); ctx.lineTo(target.x, target.y); ctx.stroke(); ctx.setLineDash(new Array());
+ctx.fillStyle = s.order.stage === 'pickup' ? '#eab308' : '#16a34a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2 / this.zoom;
+ctx.beginPath(); ctx.arc(target.x, target.y, 12 / this.zoom, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+if (this.pendingTP) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3 / this.zoom; ctx.beginPath(); ctx.arc(this.pendingTP.x, this.pendingTP.y, 14 / this.zoom, 0, Math.PI * 2); ctx.stroke(); }
+ctx.save(); ctx.translate(ref.x, ref.y); ctx.rotate(ref.angle);
+ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 / this.zoom;
+const sz = 12 / this.zoom;
+ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.8, -sz * 0.7); ctx.lineTo(-sz * 0.4, 0); ctx.lineTo(-sz * 0.8, sz * 0.7); ctx.closePath();
+ctx.fill(); ctx.stroke(); ctx.restore(); ctx.restore();
+const leg = document.getElementById('mapLegend');
+const infoLine = s.order ? ((s.order.stage === 'pickup' ? '🟡 Забрати: ' : '🟢 Доставити: ') + '' + (s.order.stage === 'pickup' ? s.order.pickup.label : s.order.dropoff.label) + '') : 'Вільна поїздка';
+leg.innerHTML = 'Карта Миколаєва (v10.3) · ' + infoLine + '<br>Клік по карті: телепорт · Перетягування: огляд · M: назад';
+}
+};
+const World = {
+loaded: false, cLat: 46.975, cLon: 31.9946, sLat: 110540, sLon: 75900,
+water: new Array(), parks: new Array(), buildings: new Array(), roads: new Array(), trees: new Array(), pois: new Array(), nodes: new Array(), landmarks: new Array(), lamps: new Array(), tramRails: new Array(), trolleyWires: new Array(),
+toM(lat, lon) { return { x: (lon - this.cLon) * this.sLon, y: -(lat - this.cLat) * this.sLat }; },
+pointOverWater(x, y) {
+for (const w of this.water) {
+const pad = (w.riverWidth || 45) + 12;
+if (x < w.minX - pad || x > w.maxX + pad || y < w.minY - pad || y > w.maxY + pad) continue;
+if (w.isLine) { for (const p of w.pts) if (Math.hypot(p.x - x, p.y - y) < pad) return true; }
+else if (Game.inPoly(x, y, w.pts)) return true;
+}
+return false;
+},
+bridgeHeightAt(distAlong, totalLen, px, py) {
+const base = 0.14, maxH = 3.4;
+if (px !== undefined && this.pointOverWater(px, py)) return maxH;
+const ramp = Math.min(28, totalLen * 0.25);
+if (distAlong < ramp) return base + (maxH - base) * (distAlong / ramp);
+if (distAlong > totalLen - ramp) return base + (maxH - base) * ((totalLen - distAlong) / ramp);
+return maxH;
+},
+getRoadElevation(x, y) {
+let bestH = 0;
+for (const r of this.roads) {
+if (!r.isBridge) continue;
+const margin = r.width + 8;
+if (x < r.minX - margin || x > r.maxX + margin || y < r.minY - margin || y > r.maxY + margin) continue;
+let acc = 0;
+for (let i = 0; i < r.pts.length - 1; i++) {
+const a = r.pts[i], b = r.pts[i + 1];
+const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1, l = Math.sqrt(l2);
+const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2));
+const px = a.x + t * dx, py = a.y + t * dy;
+if (Math.hypot(x - px, y - py) <= r.width * 1.15 + 3.0) {
+const h = this.bridgeHeightAt(acc + t * l, r.totalLen, px, py);
+if (h > bestH) bestH = h;
+}
+acc += l;
+}
+}
+return bestH;
+},
+classifyLandmark(t, x, y) {
+const am = t.amenity || '', name = (t['name:uk'] || t.name || '').toLowerCase();
+if (am === 'police' || name.includes('поліц')) return { x, y, icon: '🚓', label: t['name:uk'] || t.name || 'Поліція', color: '#1d4ed8' };
+if (am === 'fire_station' || name.includes('пожеж') || name.includes('дснс')) return { x, y, icon: '🚒', label: t['name:uk'] || t.name || 'Пожежна частина', color: '#dc2626' };
+if (am === 'townhall' || name.includes('міська рада') || name.includes('виконком')) return { x, y, icon: '🏛️', label: t['name:uk'] || t.name || 'Міська рада', color: '#b45309' };
+if (name.includes('обласна') || name.includes('ода') || name.includes('адміністрац')) return { x, y, icon: '🏛️', label: t['name:uk'] || t.name || 'Обласна рада', color: '#92400e' };
+if (am === 'hospital' || name.includes('лікарня')) return { x, y, icon: '🏥', label: t['name:uk'] || t.name || 'Лікарня', color: '#059669' };
+if (am === 'university' || name.includes('університет')) return { x, y, icon: '🎓', label: t['name:uk'] || t.name || 'Університет', color: '#7c3aed' };
+return null;
+},
+load(data) {
+this.cLat = (data.meta && data.meta.lat) ? data.meta.lat : 46.975;
+this.cLon = (data.meta && data.meta.lon) ? data.meta.lon : 31.9946;
+this.sLon = 111320 * Math.cos(this.cLat * Math.PI / 180);
+this.water = new Array(); this.parks = new Array(); this.buildings = new Array();
+this.roads = new Array(); this.trees = new Array(); this.pois = new Array();
+this.nodes = new Array(); this.landmarks = new Array(); this.tramRails = new Array(); this.trolleyWires = new Array();
+for (const el of data.elements) {
+const t = el.tags || {};
+if (el.type === 'node') {
+const p = this.toM(el.lat, el.lon);
+if (t.natural === 'tree') this.trees.push(p);
+else if (t.amenity || t.shop || t.tourism) {
+this.pois.push({ x: p.x, y: p.y, name: t['name:uk'] || t.name || 'Заклад', type: t.amenity || t.shop || t.tourism, street: t['addr:street'] || '', house: t['addr:housenumber'] || '' });
+const lm = this.classifyLandmark(t, p.x, p.y);
+if (lm) this.landmarks.push(lm);
+}
+} else if (el.type === 'way' && el.geometry) {
+const pts = el.geometry.map(g => this.toM(g.lat, g.lon));
+let cx = 0, cy = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+for (const p of pts) { cx += p.x; cy += p.y; if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
+const obj = { pts, cx: cx / pts.length, cy: cy / pts.length, minX, maxX, minY, maxY };
+const isWater = t.natural === 'water' || t.waterway === 'riverbank' || t.waterway === 'river' || t.waterway === 'canal' || t.landuse === 'reservoir' || t.landuse === 'basin';
+if (isWater) {
+const closed = pts.length > 3 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 25;
+obj.isLine = !closed; obj.riverWidth = t.waterway === 'river' ? 140 : 40;
+this.water.push(obj);
+} else if (t.leisure || t.landuse) {
+this.parks.push(obj);
+} else if (t.building || t['building:part']) {
+Object.assign(obj, { name: t['name:uk'] || t.name || '', street: t['addr:street'] || '', house: t['addr:housenumber'] || '', levels: t['building:levels'] || '' });
+this.buildings.push(obj);
+const lm = this.classifyLandmark(t, obj.cx, obj.cy);
+if (lm) this.landmarks.push(lm);
+} else if (t.railway === 'tram' || t.railway === 'light_rail') {
+this.tramRails.push(obj);
+} else if (t.trolley_wire === 'yes' || t.power === 'line' && t['trolley_wire'] === 'yes') {
+this.trolleyWires.push(obj);
+} else if (t.highway) {
+const isFoot = ['footway', 'path', 'pedestrian', 'steps', 'cycleway'].includes(t.highway);
+const isMain = ['primary', 'secondary', 'trunk', 'tertiary'].includes(t.highway);
+const isBridge = Boolean(t.bridge && t.bridge !== 'no');
+let totalLen = 0;
+for (let i = 0; i < pts.length - 1; i++) totalLen += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+Object.assign(obj, { width: isFoot ? 3 : (isMain ? 11 : 7), isFoot, isBridge, totalLen, streetName: t['name:uk'] || t.name || '' });
+this.roads.push(obj);
+if (!isFoot) pts.forEach((p, i) => { const nx = pts[i + 1] || pts[i - 1]; this.nodes.push({ x: p.x, y: p.y, angle: nx ? Math.atan2(nx.y - p.y, nx.x - p.x) : 0 }); });
+}
+}
+}
+for (const r of this.roads) {
+if (r.isBridge) continue;
+for (const p of r.pts) if (this.pointOverWater(p.x, p.y)) { r.isBridge = true; break; }
+}
+const knownMykolaiv = [
+{ lat: 46.9752, lon: 31.9945, icon: '🏛️', label: 'Миколаївська міська рада', color: '#b45309' },
+{ lat: 46.9765, lon: 31.9932, icon: '🏛️', label: 'Миколаївська обласна рада', color: '#92400e' },
+{ lat: 46.9836, lon: 31.9968, icon: '🌉', label: 'Інгульський міст', color: '#0369a1' },
+{ lat: 46.9875, lon: 31.9585, icon: '🌉', label: 'Варварівський міст', color: '#0369a1' }
+];
+for (const k of knownMykolaiv) {
+const m = this.toM(k.lat, k.lon);
+if (Math.abs(m.x) < 3500 && Math.abs(m.y) < 3500) {
+if (!this.landmarks.some(l => Math.hypot(l.x - m.x, l.y - m.y) < 65)) this.landmarks.push({ x: m.x, y: m.y, icon: k.icon, label: k.label, color: k.color });
+}
+}
+this.loaded = true;
+GL3D.buildCityMesh(this);
+Traffic.init();
+},
+nearestNode(x, y) {
+let best = { x: 0, y: 0, angle: 0 }, bd = 1e18;
+for (const n of this.nodes) { const d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; best = n; } }
+return best;
+},
+findStreetName(x, y) {
+let bestName = '', bestD = 35;
+for (const r of this.roads) {
+if (!r.streetName || x < r.minX - 40 || x > r.maxX + 40 || y < r.minY - 40 || y > r.maxY + 40) continue;
+for (const p of r.pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bestD) { bestD = d; bestName = r.streetName; } }
+}
+return bestName;
+}
+};
+const Game = {
+keys: {},
+state: { money: 0, delivered: 0, inCar: true, carInWater: false, playerInWater: false, camMode: 0, player: { x: 0, y: 0, yH: 0, angle: 0, walkAnim: 0 }, car: { x: 0, y: 0, yH: 0, angle: 0, speed: 0 }, order: null },
+waterWarned: false, fpsFrames: 0, fpsLast: performance.now(),
+async onFile(input) {
+const file = input.files && input.files.item(0);
+if (!file) return;
+const st = document.getElementById('status');
+st.textContent = 'Генерація живого 3D міста з ' + file.name + '...';
+try {
+const json = JSON.parse(await file.text());
+if (!json.elements) throw new Error('Невірний формат JSON');
+World.load(json);
+document.getElementById('go').hidden = false;
+this.startNew();
+Storage.set('mapData', json).catch(() => {});
+} catch (e) { st.style.color = '#f87171'; st.textContent = 'Помилка: ' + e.message; }
+},
+newOrder() {
+const named = World.buildings.filter(b => b.name || b.street);
+const pPool = World.pois.length > 3 ? World.pois : (named.length ? named : World.buildings);
+const dPool = named.length > 5 ? named : World.buildings;
+if (!pPool.length || !dPool.length) return null;
+const a = pPool[Math.floor(Math.random() * pPool.length)];
+let b = dPool[Math.floor(Math.random() * dPool.length)];
+const ax = a.cx !== undefined ? a.cx : a.x, ay = a.cy !== undefined ? a.cy : a.y;
+for (let i = 0; i < 15; i++) { const c = dPool[Math.floor(Math.random() * dPool.length)]; const cx = c.cx !== undefined ? c.cx : c.x, cy = c.cy !== undefined ? c.cy : c.y; if (Math.hypot(cx - ax, cy - ay) > 200) { b = c; break; } }
+const bx = b.cx !== undefined ? b.cx : b.x, by = b.cy !== undefined ? b.cy : b.y;
+const lbl = o => [o.name, o.street ? o.street + (o.house ? ', ' + o.house : '') : ''].filter(Boolean).join(' — ') || 'Будинок у центрі';
+return { stage: 'pickup', pickup: { x: ax, y: ay, label: lbl(a) }, dropoff: { x: bx, y: by, label: lbl(b) }, reward: Math.max(60, Math.round(Math.hypot(bx - ax, by - ay) * 0.25)) };
+},
+startNew() {
+Sound.init();
+const n = World.nearestNode(0, 0);
+this.state = { money: 0, delivered: 0, inCar: true, carInWater: false, playerInWater: false, camMode: 0, car: { x: n.x, y: n.y, yH: 0, angle: n.angle, speed: 0 }, player: { x: n.x, y: n.y, yH: 0, angle: n.angle, walkAnim: 0 }, order: this.newOrder() };
+this.enter();
+},
+async continueSaved() {
+Sound.init();
+const s = await Storage.get('gameState');
+if (s) { s.camMode = s.camMode || 0; s.car.yH = s.car.yH || 0; s.player.yH = s.player.yH || 0; this.state = s; }
+this.enter();
+},
+enter() { document.getElementById('menu').hidden = true; document.getElementById('hud').hidden = false; document.getElementById('btnF').textContent = this.state.inCar ? '🚗' : '🚶'; this.resize(); },
+openMenu() { if (BigMap.open) BigMap.toggle(); this.save(true); document.getElementById('hud').hidden = true; document.getElementById('menu').hidden = false; document.getElementById('go').hidden = false; document.getElementById('cont').hidden = false; },
+async save(silent) { try { await Storage.set('gameState', this.state); if (!silent) this.msg('💾 Збережено!'); } catch {} },
+nextCam() { this.state.camMode = (this.state.camMode + 1) % 3; },
+msg(t) { const el = document.getElementById('info'); el.textContent = t; el.hidden = false; clearTimeout(this._tm); this._tm = setTimeout(() => el.hidden = true, 4500); },
+toggleCar() {
+const s = this.state;
+if (s.inCar) {
+if (Math.abs(s.car.speed) > 4) return this.msg('⚠️ Зупиніть авто!');
+s.inCar = false; s.player.x = s.car.x + Math.cos(s.car.angle + 1.57) * 2.5; s.player.y = s.car.y + Math.sin(s.car.angle + 1.57) * 2.5; s.player.yH = s.car.yH;
+document.getElementById('btnF').textContent = '🚶';
+} else if (Math.hypot(s.player.x - s.car.x, s.player.y - s.car.y) < 6) {
+s.inCar = true; document.getElementById('btnF').textContent = '🚗';
+}
+},
+recover() {
+const s = this.state, r = s.inCar ? s.car : s.player, n = World.nearestNode(r.x, r.y), h = World.getRoadElevation(n.x, n.y);
+s.car = { x: n.x, y: n.y, yH: h, angle: n.angle, speed: 0 };
+if (!s.inCar) { s.player.x = n.x + 2.5; s.player.y = n.y; s.player.yH = h; }
+s.carInWater = false; s.playerInWater = false; this.waterWarned = false;
+this.msg('🔄 Повернуто на дорогу');
+},
+inspect() {
+const r = this.state.inCar ? this.state.car : this.state.player;
+let best = null, md = 45;
+for (const p of World.pois) { const d = Math.hypot(p.x - r.x, p.y - r.y); if (d < md) { md = d; best = '🏪 ' + p.name + ' (' + p.type + ')' + (p.street ? '\n📍 ' + p.street + (p.house ? ', ' + p.house : '') : ''); } }
+for (const b of World.buildings) {
+const d = Math.hypot(b.cx - r.x, b.cy - r.y);
+if (d < md) { md = d; best = '🏢 ' + (b.name || 'Будівля') + (b.levels ? ' (' + b.levels + ' пов.)' : '') + (b.street ? '\n📍 ' + b.street + (b.house ? ', ' + b.house : '') : ''); }
+}
+this.msg(best || 'ℹ️ Поруч немає будівель');
+},
+inPoly(x, y, poly) {
+let ins = false;
+for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+const xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi)) ins = !ins;
+}
+return ins;
+},
+hit(x, y) {
+for (const b of World.buildings) if (x >= b.minX - 1.5 && x <= b.maxX + 1.5 && y >= b.minY - 1.5 && y <= b.maxY + 1.5 && this.inPoly(x, y, b.pts)) return true;
+return false;
+},
+isWaterAt(x, y, bridgeH) {
+if (bridgeH > 0.25) return false;
+for (const r of World.roads) {
+if (x < r.minX - 15 || x > r.maxX + 15 || y < r.minY - 15 || y > r.maxY + 15) continue;
+for (const p of r.pts) if (Math.hypot(p.x - x, p.y - y) < r.width * 0.9 + 2.5) return false;
+}
+return World.pointOverWater(x, y);
+},
+step(dt) {
+if (BigMap.open) return;
+const k = this.keys, s = this.state, ref = s.inCar ? s.car : s.player;
+Env.step(dt, ref);
+const up = k.KeyW || k.ArrowUp, dn = k.KeyS || k.ArrowDown, lt = k.KeyA || k.ArrowLeft, rt = k.KeyD || k.ArrowRight, sh = k.ShiftLeft || k.ShiftRight;
+s.car.yH = World.getRoadElevation(s.car.x, s.car.y);
+s.player.yH = World.getRoadElevation(s.player.x, s.player.y);
+s.carInWater = this.isWaterAt(s.car.x, s.car.y, s.car.yH);
+s.playerInWater = this.isWaterAt(s.player.x, s.player.y, s.player.yH);
+const activeInWater = s.inCar ? s.carInWater : s.playerInWater;
+if (activeInWater && !this.waterWarned) {
+this.waterWarned = true;
+Sound.splash();
+this.msg(s.inCar ? '🌊 Авто у воді! Натисніть R для евакуації на дорогу.' : '🏊 Ви пливете у воді!');
+} else if (!activeInWater) this.waterWarned = false;
+if (s.inCar) {
+const c = s.car, waterDrag = s.carInWater ? 0.25 : 1.0;
+const ms = (sh ? 36 : 25) * waterDrag, ac = (sh ? 28 : 19) * waterDrag;
+if (up) c.speed = Math.min(ms, c.speed + ac * dt);
+else if (dn) c.speed = Math.max(-10 * waterDrag, c.speed - 22 * waterDrag * dt);
+else c.speed *= Math.pow(s.carInWater ? 0.02 : 0.15, dt);
+if (Math.abs(c.speed) > 0.3) { const d = c.speed > 0 ? 1 : -1; if (lt) c.angle -= 2.5 * d * dt; if (rt) c.angle += 2.5 * d * dt; }
+const nx = c.x + Math.cos(c.angle) * c.speed * dt, ny = c.y + Math.sin(c.angle) * c.speed * dt;
+if (!this.hit(nx, ny)) { c.x = nx; c.y = ny; } else c.speed = -c.speed * 0.35;
+s.player.x = c.x; s.player.y = c.y; s.player.yH = c.yH; s.player.angle = c.angle;
+Sound.updateEngine(c.speed, true, s.carInWater); Sound.updateAmbient(c.speed, true);
+} else {
+Sound.updateEngine(0, false, false); Sound.updateAmbient(0, false);
+const sp = (sh ? 12 : 6.5) * (s.playerInWater ? 0.55 : 1.0);
+if (lt) s.player.angle -= 3.2 * dt;
+if (rt) s.player.angle += 3.2 * dt;
+const move = (up ? 1 : 0) - (dn ? 0.6 : 0);
+if (move) {
+s.player.walkAnim = (s.player.walkAnim || 0) + sp * dt * 2.2;
+const nx = s.player.x + Math.cos(s.player.angle) * move * sp * dt;
+const ny = s.player.y + Math.sin(s.player.angle) * move * sp * dt;
+if (!this.hit(nx, ny)) { s.player.x = nx; s.player.y = ny; }
+} else s.player.walkAnim = 0;
+}
+Traffic.step(dt, ref);
+const pin = document.getElementById('targetPin');
+if (s.order) {
+const t = s.order.stage === 'pickup' ? s.order.pickup : s.order.dropoff, d = Math.hypot(t.x - ref.x, t.y - ref.y);
+if (d < 18) {
+if (s.order.stage === 'pickup') { s.order.stage = 'dropoff'; Sound.pickup(); this.msg('📦 Посилку забрано!\nВедіть до: ' + s.order.dropoff.label); }
+else { s.money += s.order.reward; s.delivered++; Sound.deliver(); this.msg('✅ Доставлено! +' + s.order.reward + ' ₴'); s.order = this.newOrder(); this.save(true); }
+}
+document.getElementById('task').textContent = (s.order.stage === 'pickup' ? '🟡 Забрати: ' : '🟢 Доставити: ') + t.label + ' (' + Math.round(d) + ' м) | 💰 ' + s.money + ' ₴ (' + s.delivered + ')';
+const W = window.innerWidth, H = window.innerHeight;
+const scr = GL3D.projectToScreen(t.x, 14, t.y, W, H);
+if (scr) {
+pin.hidden = false;
+const pad = 44, clampedX = Math.max(pad, Math.min(W - pad, scr.x)), clampedY = Math.max(70, Math.min(H - pad, scr.y));
+pin.style.left = clampedX + 'px'; pin.style.top = clampedY + 'px';
+pin.style.borderColor = s.order.stage === 'pickup' ? '#facc15' : '#4ade80';
+pin.style.color = s.order.stage === 'pickup' ? '#fef08a' : '#bbf7d0';
+let arrow = '📍 ';
+if (scr.behind || scr.x < pad || scr.x > W - pad) arrow = clampedX <= pad ? '◀ ' : (clampedX >= W - pad ? '▶ ' : '▼ ');
+pin.textContent = arrow + Math.round(d) + ' м';
+}
+} else pin.hidden = true;
+},
+drawMinimap() {
+const s = this.state, cx = s.inCar ? s.car.x : s.player.x, cy = s.inCar ? s.car.y : s.player.y;
+const mc = document.getElementById('map'), mctx = mc.getContext('2d');
+mctx.fillStyle = '#0f172a'; mctx.fillRect(0, 0, 180, 180); mctx.save(); mctx.translate(90, 90); mctx.scale(0.25, 0.25); mctx.translate(-cx, -cy);
+mctx.fillStyle = '#0284c7'; mctx.strokeStyle = '#0284c7';
+for (const w of World.water) {
+if (w.maxX < cx - 400 || w.minX > cx + 400 || w.maxY < cy - 400 || w.minY > cy + 400) continue;
+if (w.isLine) { mctx.lineWidth = (w.riverWidth || 45) * 2; mctx.beginPath(); w.pts.forEach((p, i) => i ? mctx.lineTo(p.x, p.y) : mctx.moveTo(p.x, p.y)); mctx.stroke(); }
+else { mctx.beginPath(); w.pts.forEach((p, i) => i ? mctx.lineTo(p.x, p.y) : mctx.moveTo(p.x, p.y)); mctx.closePath(); mctx.fill(); }
+}
+mctx.strokeStyle = '#475569'; mctx.lineWidth = 6;
+for (const r of World.roads) { if (Math.abs(r.cx - cx) < 400 && Math.abs(r.cy - cy) < 400) { mctx.beginPath(); r.pts.forEach((p, i) => i ? mctx.lineTo(p.x, p.y) : mctx.moveTo(p.x, p.y)); mctx.stroke(); } }
+if (s.order) { const t = s.order.stage === 'pickup' ? s.order.pickup : s.order.dropoff; mctx.fillStyle = s.order.stage === 'pickup' ? '#facc15' : '#22c55e'; mctx.beginPath(); mctx.arc(t.x, t.y, 18, 0, 6.28); mctx.fill(); }
+mctx.fillStyle = '#38bdf8'; mctx.beginPath(); mctx.arc(cx, cy, 14, 0, 6.28); mctx.fill(); mctx.restore();
+},
+resize() { const cv = document.getElementById('gl'); cv.width = window.innerWidth; cv.height = window.innerHeight; if (BigMap.open) BigMap.draw(); }
+};
+window.addEventListener('resize', () => Game.resize());
+window.addEventListener('keydown', e => {
+Game.keys[e.code] = true;
+if (!document.getElementById('hud').hidden) {
+if (e.code === 'KeyM' || (e.code === 'Escape' && BigMap.open)) BigMap.toggle();
+if (!BigMap.open) {
+if (e.code === 'KeyF') Game.toggleCar();
+if (e.code === 'KeyE') Game.inspect();
+if (e.code === 'KeyR') Game.recover();
+if (e.code === 'KeyC') Game.nextCam();
+if (e.code === 'KeyT') Env.nextSeason();
+if (e.code === 'KeyP') Env.nextWeather();
+if (e.code === 'KeyH') Sound.horn();
+}
+}
+});
+window.addEventListener('keyup', e => Game.keys[e.code] = false);
+document.querySelectorAll('#pad button').forEach(b => {
+const k = b.dataset.k;
+b.onpointerdown = e => { e.preventDefault(); if (k === 'KeyF') Game.toggleCar(); else if (k === 'KeyE') Game.inspect(); else Game.keys[k] = true; };
+b.onpointerup = b.onpointerleave = () => Game.keys[k] = false;
+});
+(async () => {
+const glCanvas = document.getElementById('gl');
+GL3D.init(glCanvas); Env.init(); BigMap.init();
+const m = await Storage.get('mapData');
+if (m && m.elements) { World.load(m); document.getElementById('go').hidden = false; document.getElementById('status').textContent = '3D карта v10.3 готова (' + m.elements.length + ' обʼєктів)'; }
+if (await Storage.get('gameState')) document.getElementById('cont').hidden = false;
+let last = performance.now();
+const loop = now => {
+const dt = Math.min(0.05, (now - last) / 1000); last = now;
+Game.fpsFrames++;
+if (now - Game.fpsLast >= 500) {
+const fps = Math.round((Game.fpsFrames * 1000) / (now - Game.fpsLast));
+const box = document.getElementById('fpsBox');
+if (box) { box.textContent = 'FPS: ' + fps; box.style.color = fps >= 45 ? '#4ade80' : (fps >= 25 ? '#facc15' : '#f87171'); }
+Game.fpsFrames = 0; Game.fpsLast = now;
+}
+if (!document.getElementById('hud').hidden) {
+Game.step(dt);
+if (!BigMap.open) { GL3D.render(glCanvas, Game.state); Game.drawMinimap(); }
+}
+requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

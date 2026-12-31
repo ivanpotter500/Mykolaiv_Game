@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101a27" />
+  <title>Миколаїв: доставка 3D — v11.0</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="3D місто Миколаїв"></canvas>
+    <section id="loading" class="panel">
+      <h1>Миколаїв: доставка <small>v11.0</small></h1>
+      <p>Нова 3D-архітектура міста</p>
+      <label class="file-button">Вибрати mykolaiv-map.json<input id="map-file" type="file" accept=".json,application/json" /></label>
+      <button id="demo">Відкрити тестову сцену</button>
+      <p id="status">Завантаж карту OpenStreetMap або відкрий тестову сцену.</p>
+    </section>
+    <aside id="hud" class="panel" hidden>
+      <strong>Миколаїв · v11.0</strong><span id="stats">Three.js · очікування карти</span>
+      <div class="game-controls">
+        <button id="play-toggle">Почати керування</button>
+        <button id="vehicle-toggle">Вийти з авто (F)</button>
+        <button id="recover">На дорогу (R)</button>
+        <span id="control-help">WASD / стрілки · Shift — швидше</span>
+        <span id="game-message" aria-live="polite"></span>
+      </div>
+      <button id="reset-camera">Повернути камеру</button>
+    </aside>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

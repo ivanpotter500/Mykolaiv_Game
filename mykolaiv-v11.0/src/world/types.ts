@@ -1,0 +1,10 @@
+export type Point2 = { x: number; y: number };
+export type MapWay = { id?: number; type?: string; geometry?: {lat:number;lon:number}[]; tags?: Record<string,string> };
+export type MapNode = { type:'node'; id?:number; lat:number; lon:number; tags?:Record<string,string> };
+export type OSMMap = { meta?:{lat?:number;lon?:number}; elements: Array<MapWay|MapNode> };
+export type BuildingData = { id:string; points:Point2[]; height:number; levels:number; name:string; tags:Record<string,string> };
+export type RoadData = { id:string; points:Point2[]; width:number; highway:string; name:string; bridge:boolean; lanes:number; surface:string };
+export type WaterData = { id:string; points:Point2[]; linear:boolean; name:string };
+export type LandData = { id:string; points:Point2[]; kind:string };
+export type TreeData = { point:Point2; kind:string };
+export type CityData = { origin:{lat:number;lon:number}; buildings:BuildingData[]; roads:RoadData[]; water:WaterData[]; trees:Point2[]; land:LandData[] };
