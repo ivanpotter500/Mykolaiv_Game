@@ -67,6 +67,7 @@ export class TrafficSystem {
   private readonly pedestrianEyes:THREE.InstancedMesh;
   private readonly pedestrianNoses:THREE.InstancedMesh;
   private readonly pedestrianNecks:THREE.InstancedMesh;
+  private readonly pedestrianShoulders:THREE.InstancedMesh;
   private vehicles:MovingEntity[]=[];
   private pedestrians:MovingEntity[]=[];
   private readonly dummy=new THREE.Object3D();
@@ -98,6 +99,7 @@ export class TrafficSystem {
     this.pedestrianEyes=this.makeMesh(scene,new THREE.SphereGeometry(.018,6,4),eyeMaterial,PEDESTRIAN_COUNT*2);
     this.pedestrianNoses=this.makeMesh(scene,new THREE.ConeGeometry(.028,.07,6),skinMaterial,PEDESTRIAN_COUNT);
     this.pedestrianNecks=this.makeMesh(scene,new THREE.CylinderGeometry(.065,.075,.12,8),skinMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianShoulders=this.makeMesh(scene,new THREE.CapsuleGeometry(.25,.38,6,10),pedestrianMaterial,PEDESTRIAN_COUNT);
 
     const skinColors=['#f1d2b4','#ddb48f','#c99067','#9d6848','#694331'];
     const outfitColors=['#315b78','#b64d42','#c29a55','#657d52','#6a5a82','#b86e50','#d7d0bc'];
@@ -110,6 +112,7 @@ export class TrafficSystem {
       this.pedestrianHands.setColorAt(i*2+1,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
       this.pedestrianNoses.setColorAt(i,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
       this.pedestrianNecks.setColorAt(i,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
+      this.pedestrianShoulders.setColorAt(i,new THREE.Color(outfitColors[i%outfitColors.length]));
     }
     this.pedestrianHeads.instanceColor!.needsUpdate=true;
     this.pedestrianArms.instanceColor!.needsUpdate=true;
@@ -117,6 +120,7 @@ export class TrafficSystem {
     this.pedestrianHands.instanceColor!.needsUpdate=true;
     this.pedestrianNoses.instanceColor!.needsUpdate=true;
     this.pedestrianNecks.instanceColor!.needsUpdate=true;
+    this.pedestrianShoulders.instanceColor!.needsUpdate=true;
   }
 
   private makeMesh(scene:THREE.Scene,geometry:THREE.BufferGeometry,material:THREE.Material,count:number){
@@ -139,6 +143,7 @@ export class TrafficSystem {
     this.pedestrianHands.count=this.pedestrians.length*2;
     this.pedestrianEyes.count=this.pedestrians.length*2;
     this.pedestrianNoses.count=this.pedestrianNecks.count=this.pedestrians.length;
+    this.pedestrianShoulders.count=this.pedestrians.length;
     this.update(0);
   }
 
@@ -165,15 +170,18 @@ export class TrafficSystem {
       else if(person.distance<0){person.distance=-person.distance;person.direction=1;}
       const p=sampleRoute(person.route,person),heading=-p.angle;
       const gait=Math.sin(person.distance*.32)*.48;
-      const c=Math.cos(-heading),s=Math.sin(-heading);
+      const forwardX=Math.cos(p.angle),forwardZ=Math.sin(p.angle);
+      const rightX=-forwardZ,rightZ=forwardX;
       this.dummy.position.set(p.x,p.y+(.94*person.scale),p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
       this.pedestrianBodies.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.set(p.x,p.y+(1.19*person.scale),p.z);
+      this.dummy.rotation.set(0,heading,Math.PI/2);
+      this.dummy.scale.set(person.scale*.86,person.scale*.72,person.scale*.72);this.dummy.updateMatrix();
+      this.pedestrianShoulders.setMatrixAt(i,this.dummy.matrix);
       this.dummy.position.set(p.x,p.y+(1.48*person.scale),p.z);this.dummy.updateMatrix();this.pedestrianHeads.setMatrixAt(i,this.dummy.matrix);
       this.dummy.position.set(p.x,p.y+(1.61*person.scale),p.z);this.dummy.updateMatrix();this.pedestrianHair.setMatrixAt(i,this.dummy.matrix);
       this.dummy.position.set(p.x,p.y+(1.39*person.scale),p.z);this.dummy.updateMatrix();this.pedestrianNecks.setMatrixAt(i,this.dummy.matrix);
 
-      const forwardX=Math.cos(p.angle),forwardZ=Math.sin(p.angle);
-      const rightX=-forwardZ,rightZ=forwardX;
       for(let side=-1;side<=1;side+=2){
         const eyeOffset=side*.065*person.scale;
         this.dummy.position.set(
@@ -190,20 +198,20 @@ export class TrafficSystem {
 
       for(let side=-1;side<=1;side+=2){
         const limb=(side===-1?0:1),stride=gait*side;
-        const lx=c*0-side*s*.15,lz=s*0+side*c*.15;
+        const lx=rightX*side*.15,lz=rightZ*side*.15;
         this.dummy.position.set(p.x+lx,p.y+(0.48*person.scale),p.z+lz);
-        this.dummy.rotation.set(stride*-.55,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+        this.dummy.rotation.set(0,heading,stride*-.55);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
         this.pedestrianLegs.setMatrixAt(i*2+limb,this.dummy.matrix);
         this.pedestrianPants.setMatrixAt(i*2+limb,this.dummy.matrix);
 
-        const fx=c*(0.02*side)+s*(0),fz=s*(0.02*side)-c*(0);
+        const fx=rightX*(0.02*side),fz=rightZ*(0.02*side);
         this.dummy.position.set(p.x+lx+fx,p.y+(.14*person.scale),p.z+lz+fz);
-        this.dummy.rotation.set(stride*-.55,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+        this.dummy.rotation.set(0,heading,stride*-.55);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
         this.pedestrianShoes.setMatrixAt(i*2+limb,this.dummy.matrix);
 
-        const armLX=c*(-side*.28),armLZ=s*(-side*.28);
+        const armLX=rightX*side*.28,armLZ=rightZ*side*.28;
         this.dummy.position.set(p.x+armLX,p.y+(1.04*person.scale),p.z+armLZ);
-        this.dummy.rotation.set(stride*.75,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+        this.dummy.rotation.set(0,heading,-stride*.75);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
         this.pedestrianArms.setMatrixAt(i*2+limb,this.dummy.matrix);
         const handForward=stride*.12*side;
         this.dummy.position.set(p.x+armLX+forwardX*handForward,p.y+(.78*person.scale),p.z+armLZ+forwardZ*handForward);
@@ -217,5 +225,6 @@ export class TrafficSystem {
     this.pedestrianArms.instanceMatrix.needsUpdate=this.pedestrianLegs.instanceMatrix.needsUpdate=true;
     this.pedestrianHands.instanceMatrix.needsUpdate=this.pedestrianEyes.instanceMatrix.needsUpdate=true;
     this.pedestrianNoses.instanceMatrix.needsUpdate=this.pedestrianNecks.instanceMatrix.needsUpdate=true;
+    this.pedestrianShoulders.instanceMatrix.needsUpdate=true;
   }
 }
