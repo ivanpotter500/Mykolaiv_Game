@@ -85,21 +85,34 @@ export class PlayerController {
 
   private createPerson(){
     const skin=new THREE.MeshStandardMaterial({color:'#dba982',roughness:.86});
-    const shirt=new THREE.MeshStandardMaterial({color:'#287db0',roughness:.78});
-    const pants=new THREE.MeshStandardMaterial({color:'#26384a',roughness:.88});
-    const shoes=new THREE.MeshStandardMaterial({color:'#25201d',roughness:.95});
+    const shirt=new THREE.MeshStandardMaterial({color:'#4f9a55',roughness:.82});
+    const jacket=new THREE.MeshStandardMaterial({color:'#285d79',roughness:.78});
+    const pants=new THREE.MeshStandardMaterial({color:'#1f3044',roughness:.88});
+    const shoes=new THREE.MeshStandardMaterial({color:'#e8e6df',roughness:.72});
+    const sole=new THREE.MeshStandardMaterial({color:'#c5c6bd',roughness:.78});
+    const lace=new THREE.MeshStandardMaterial({color:'#f4f4eb',roughness:.7});
     const hair=new THREE.MeshStandardMaterial({color:'#2d241e',roughness:.95});
 
-    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.58,8,12),shirt);
-    torso.position.y=.99;torso.scale.set(1.08,.96,.72);torso.castShadow=true;this.person.add(torso);
-    const shoulders=new THREE.Mesh(new THREE.CapsuleGeometry(.26,.38,6,10),shirt);
-    shoulders.position.set(0,1.23,0);shoulders.rotation.z=Math.PI/2;shoulders.scale.set(1,.72,1);shoulders.castShadow=true;this.person.add(shoulders);
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.64,10,14),jacket);
+    torso.position.y=1.02;torso.scale.set(1.08,.92,.68);torso.castShadow=true;this.person.add(torso);
+    const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.39,.58,.035),shirt);
+    shirtFront.position.set(0,.94,.215);shirtFront.castShadow=true;this.person.add(shirtFront);
+    const shoulders=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.42,8,12),jacket);
+    shoulders.position.set(0,1.29,0);shoulders.rotation.z=Math.PI/2;shoulders.scale.set(.82,.72,.72);shoulders.castShadow=true;this.person.add(shoulders);
+    const pelvis=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.16,8,12),pants);
+    pelvis.position.y=.68;pelvis.scale.set(1,.82,.68);pelvis.castShadow=true;this.person.add(pelvis);
     const collar=new THREE.Mesh(new THREE.BoxGeometry(.16,.055,.42),new THREE.MeshStandardMaterial({color:'#d5ebf3',roughness:.75}));
     collar.position.set(0,1.32,.19);collar.rotation.x=.12;collar.castShadow=true;this.person.add(collar);
     const belt=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.09,16),new THREE.MeshStandardMaterial({color:'#3b3028',roughness:.95}));
     belt.position.y=.62;belt.scale.z=.72;belt.castShadow=true;this.person.add(belt);
     const beltBuckle=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.06),new THREE.MeshStandardMaterial({color:'#b79a55',roughness:.55,metalness:.3}));
     beltBuckle.position.set(0,.62,.34);beltBuckle.castShadow=true;this.person.add(beltBuckle);
+    for(const side of [-1,1]){
+      const pocket=new THREE.Mesh(new THREE.BoxGeometry(.13,.14,.025),new THREE.MeshStandardMaterial({color:'#214c63',roughness:.82}));
+      pocket.position.set(side*.22,1.05,.215);pocket.rotation.z=side*.04;pocket.castShadow=true;this.person.add(pocket);
+    }
+    const zipper=new THREE.Mesh(new THREE.BoxGeometry(.018,.62,.018),new THREE.MeshStandardMaterial({color:'#9db1b8',roughness:.45,metalness:.25}));
+    zipper.position.set(0,.99,.225);zipper.castShadow=false;this.person.add(zipper);
 
     const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.16,10),skin);
     neck.position.y=1.43;neck.castShadow=true;this.person.add(neck);
@@ -129,9 +142,9 @@ export class PlayerController {
 
     for(const [limb,side] of [[this.leftArm,-1],[this.rightArm,1]] as const){
       limb.position.set(side*.43,1.18,0);
-      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.18,3,6),shirt);
+      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.18,3,6),jacket);
       sleeve.position.y=-.11;sleeve.castShadow=true;limb.add(sleeve);
-      const elbow=new THREE.Mesh(new THREE.SphereGeometry(.095,8,6),shirt);
+      const elbow=new THREE.Mesh(new THREE.SphereGeometry(.095,8,6),jacket);
       elbow.position.y=-.36;elbow.castShadow=true;limb.add(elbow);
       const armGroup=side===-1?this.leftForearm:this.rightForearm;
       armGroup.position.y=-.38;
@@ -146,12 +159,22 @@ export class PlayerController {
       limb.position.set(side*.19,.72,0);
       const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.135,.34,4,8),pants);
       thigh.position.y=-.16;thigh.castShadow=true;limb.add(thigh);
+      const knee=new THREE.Mesh(new THREE.SphereGeometry(.115,10,8),pants);
+      knee.position.y=-.42;knee.scale.set(.95,.78,.95);knee.castShadow=true;limb.add(knee);
       const shinGroup=side===-1?this.leftShin:this.rightShin;
       shinGroup.position.y=-.43;
       const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.34,4,8),pants);
       shin.position.y=-.18;shin.castShadow=true;shinGroup.add(shin);
-      const shoe=new THREE.Mesh(new THREE.BoxGeometry(.25,.14,.42),shoes);
-      shoe.position.set(0,-.38,.11);shoe.castShadow=true;shinGroup.add(shoe);
+      const shoe=new THREE.Mesh(new THREE.BoxGeometry(.27,.16,.46),shoes);
+      shoe.position.set(0,-.38,.12);shoe.castShadow=true;shinGroup.add(shoe);
+      const shoeSole=new THREE.Mesh(new THREE.BoxGeometry(.29,.045,.48),sole);
+      shoeSole.position.set(0,-.47,.12);shoeSole.castShadow=true;shinGroup.add(shoeSole);
+      const heel=new THREE.Mesh(new THREE.BoxGeometry(.26,.07,.12),sole);
+      heel.position.set(0,-.43,-.07);heel.castShadow=true;shinGroup.add(heel);
+      for(const laceRow of [-.02,.035,.09]){
+        const shoeLace=new THREE.Mesh(new THREE.BoxGeometry(.16,.018,.025),lace);
+        shoeLace.position.set(0,-.29,.16+laceRow);shoeLace.castShadow=false;shinGroup.add(shoeLace);
+      }
       limb.add(shinGroup);
       this.person.add(limb);
     }

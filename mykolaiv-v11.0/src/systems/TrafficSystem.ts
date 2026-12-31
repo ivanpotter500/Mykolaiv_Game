@@ -68,6 +68,14 @@ export class TrafficSystem {
   private readonly pedestrianNoses:THREE.InstancedMesh;
   private readonly pedestrianNecks:THREE.InstancedMesh;
   private readonly pedestrianShoulders:THREE.InstancedMesh;
+  private readonly pedestrianPelvis:THREE.InstancedMesh;
+  private readonly pedestrianForearms:THREE.InstancedMesh;
+  private readonly pedestrianShins:THREE.InstancedMesh;
+  private readonly pedestrianKnees:THREE.InstancedMesh;
+  private readonly pedestrianSleeves:THREE.InstancedMesh;
+  private readonly pedestrianSoles:THREE.InstancedMesh;
+  private readonly pedestrianLaces:THREE.InstancedMesh;
+  private readonly pedestrianShirt:THREE.InstancedMesh;
   private vehicles:MovingEntity[]=[];
   private pedestrians:MovingEntity[]=[];
   private readonly dummy=new THREE.Object3D();
@@ -81,38 +89,52 @@ export class TrafficSystem {
     const tireMaterial=new THREE.MeshStandardMaterial({color:'#202326',roughness:.95});
     const pedestrianMaterial=new THREE.MeshStandardMaterial({color:'#bd654a',roughness:.82});
     const skinMaterial=new THREE.MeshStandardMaterial({color:'#e4b996',roughness:.88});
-    const pantsMaterial=new THREE.MeshStandardMaterial({color:'#26384a',roughness:.9});
-    const shoeMaterial=new THREE.MeshStandardMaterial({color:'#25201d',roughness:.95});
+    const pantsMaterial=new THREE.MeshStandardMaterial({color:'#1f3044',roughness:.88});
+    const shoeMaterial=new THREE.MeshStandardMaterial({color:'#e8e6df',roughness:.72});
+    const soleMaterial=new THREE.MeshStandardMaterial({color:'#c5c6bd',roughness:.78});
+    const laceMaterial=new THREE.MeshStandardMaterial({color:'#f4f4eb',roughness:.7});
+    const jacketMaterial=new THREE.MeshStandardMaterial({color:'#285d79',roughness:.78});
+    const shirtMaterial=new THREE.MeshStandardMaterial({color:'#4f9a55',roughness:.82});
     const hairMaterial=new THREE.MeshStandardMaterial({color:'#2b201c',roughness:.95});
     const eyeMaterial=new THREE.MeshStandardMaterial({color:'#3a3028',roughness:.75});
     this.carBodies=this.makeMesh(scene,new THREE.BoxGeometry(3.2,.8,1.5),bodyMaterial,VEHICLE_COUNT);
     this.carCabins=this.makeMesh(scene,new THREE.BoxGeometry(1.7,.65,1.3),cabinMaterial,VEHICLE_COUNT);
     this.carWheels=this.makeMesh(scene,new THREE.CylinderGeometry(.3,.3,.22,8),tireMaterial,VEHICLE_COUNT*4);
-    this.pedestrianBodies=this.makeMesh(scene,new THREE.CapsuleGeometry(.23,.48,4,8),pedestrianMaterial,PEDESTRIAN_COUNT);
-    this.pedestrianHeads=this.makeMesh(scene,new THREE.SphereGeometry(.17,12,8),skinMaterial,PEDESTRIAN_COUNT);
-    this.pedestrianHair=this.makeMesh(scene,new THREE.SphereGeometry(.175,12,6,0,Math.PI*2,0,Math.PI*.48),hairMaterial,PEDESTRIAN_COUNT);
-    this.pedestrianPants=this.makeMesh(scene,new THREE.CapsuleGeometry(.145,.34,3,6),pantsMaterial,PEDESTRIAN_COUNT*2);
-    this.pedestrianShoes=this.makeMesh(scene,new THREE.BoxGeometry(.22,.11,.38),shoeMaterial,PEDESTRIAN_COUNT*2);
-    this.pedestrianArms=this.makeMesh(scene,new THREE.CapsuleGeometry(.075,.32,3,6),skinMaterial,PEDESTRIAN_COUNT*2);
-    this.pedestrianLegs=this.makeMesh(scene,new THREE.CapsuleGeometry(.09,.34,3,6),pantsMaterial,PEDESTRIAN_COUNT*2);
-    this.pedestrianHands=this.makeMesh(scene,new THREE.SphereGeometry(.085,8,6),skinMaterial,PEDESTRIAN_COUNT*2);
-    this.pedestrianEyes=this.makeMesh(scene,new THREE.SphereGeometry(.018,6,4),eyeMaterial,PEDESTRIAN_COUNT*2);
-    this.pedestrianNoses=this.makeMesh(scene,new THREE.ConeGeometry(.028,.07,6),skinMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianBodies=this.makeMesh(scene,new THREE.CapsuleGeometry(.29,.46,8,12),pedestrianMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianHeads=this.makeMesh(scene,new THREE.SphereGeometry(.19,16,12),skinMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianHair=this.makeMesh(scene,new THREE.SphereGeometry(.195,16,8,0,Math.PI*2,0,Math.PI*.48),hairMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianPants=this.makeMesh(scene,new THREE.CapsuleGeometry(.13,.31,4,8),pantsMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianShoes=this.makeMesh(scene,new THREE.BoxGeometry(.23,.12,.42),shoeMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianArms=this.makeMesh(scene,new THREE.CapsuleGeometry(.065,.26,4,8),skinMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianLegs=this.makeMesh(scene,new THREE.CapsuleGeometry(.105,.30,4,8),pantsMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianHands=this.makeMesh(scene,new THREE.SphereGeometry(.075,10,8),skinMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianEyes=this.makeMesh(scene,new THREE.SphereGeometry(.018,8,6),eyeMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianNoses=this.makeMesh(scene,new THREE.ConeGeometry(.028,.075,8),skinMaterial,PEDESTRIAN_COUNT);
     this.pedestrianNecks=this.makeMesh(scene,new THREE.CylinderGeometry(.065,.075,.12,8),skinMaterial,PEDESTRIAN_COUNT);
     this.pedestrianShoulders=this.makeMesh(scene,new THREE.CapsuleGeometry(.25,.38,6,10),pedestrianMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianPelvis=this.makeMesh(scene,new THREE.CapsuleGeometry(.27,.16,6,10),pantsMaterial,PEDESTRIAN_COUNT);
+    this.pedestrianForearms=this.makeMesh(scene,new THREE.CapsuleGeometry(.055,.24,4,8),skinMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianShins=this.makeMesh(scene,new THREE.CapsuleGeometry(.085,.25,4,8),pantsMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianKnees=this.makeMesh(scene,new THREE.SphereGeometry(.105,8,6),pantsMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianSleeves=this.makeMesh(scene,new THREE.CapsuleGeometry(.09,.22,4,8),jacketMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianSoles=this.makeMesh(scene,new THREE.BoxGeometry(.25,.045,.44),soleMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianLaces=this.makeMesh(scene,new THREE.BoxGeometry(.14,.018,.025),laceMaterial,PEDESTRIAN_COUNT*2);
+    this.pedestrianShirt=this.makeMesh(scene,new THREE.BoxGeometry(.39,.58,.035),shirtMaterial,PEDESTRIAN_COUNT);
 
     const skinColors=['#f1d2b4','#ddb48f','#c99067','#9d6848','#694331'];
-    const outfitColors=['#315b78','#b64d42','#c29a55','#657d52','#6a5a82','#b86e50','#d7d0bc'];
     for(let i=0;i<PEDESTRIAN_COUNT;i++){
       this.pedestrianHeads.setColorAt(i,new THREE.Color(skinColors[i%skinColors.length]));
       this.pedestrianArms.setColorAt(i*2,new THREE.Color(skinColors[i%skinColors.length]));
       this.pedestrianArms.setColorAt(i*2+1,new THREE.Color(skinColors[i%skinColors.length]));
-      this.pedestrianBodies.setColorAt(i,new THREE.Color(outfitColors[i%outfitColors.length]));
+      this.pedestrianBodies.setColorAt(i,new THREE.Color('#285d79'));
       this.pedestrianHands.setColorAt(i*2,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
       this.pedestrianHands.setColorAt(i*2+1,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
       this.pedestrianNoses.setColorAt(i,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
       this.pedestrianNecks.setColorAt(i,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
-      this.pedestrianShoulders.setColorAt(i,new THREE.Color(outfitColors[i%outfitColors.length]));
+      this.pedestrianShoulders.setColorAt(i,new THREE.Color('#285d79'));
+      this.pedestrianPelvis.setColorAt(i,new THREE.Color('#1f3044'));
+      this.pedestrianForearms.setColorAt(i*2,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
+      this.pedestrianForearms.setColorAt(i*2+1,new THREE.Color(skinColors[personSkinIndex(i,skinColors.length)]));
     }
     this.pedestrianHeads.instanceColor!.needsUpdate=true;
     this.pedestrianArms.instanceColor!.needsUpdate=true;
@@ -121,6 +143,7 @@ export class TrafficSystem {
     this.pedestrianNoses.instanceColor!.needsUpdate=true;
     this.pedestrianNecks.instanceColor!.needsUpdate=true;
     this.pedestrianShoulders.instanceColor!.needsUpdate=true;
+    this.pedestrianPelvis.instanceColor!.needsUpdate=true;
   }
 
   private makeMesh(scene:THREE.Scene,geometry:THREE.BufferGeometry,material:THREE.Material,count:number){
@@ -144,6 +167,14 @@ export class TrafficSystem {
     this.pedestrianEyes.count=this.pedestrians.length*2;
     this.pedestrianNoses.count=this.pedestrianNecks.count=this.pedestrians.length;
     this.pedestrianShoulders.count=this.pedestrians.length;
+    this.pedestrianPelvis.count=this.pedestrians.length;
+    this.pedestrianForearms.count=this.pedestrians.length*2;
+    this.pedestrianShins.count=this.pedestrians.length*2;
+    this.pedestrianKnees.count=this.pedestrians.length*2;
+    this.pedestrianSleeves.count=this.pedestrians.length*2;
+    this.pedestrianSoles.count=this.pedestrians.length*2;
+    this.pedestrianLaces.count=this.pedestrians.length*2;
+    this.pedestrianShirt.count=this.pedestrians.length;
     this.update(0);
   }
 
@@ -169,18 +200,26 @@ export class TrafficSystem {
       if(person.distance>=person.route.length){person.distance=person.route.length-(person.distance-person.route.length);person.direction=-1;}
       else if(person.distance<0){person.distance=-person.distance;person.direction=1;}
       const p=sampleRoute(person.route,person),heading=-p.angle;
-      const gait=Math.sin(person.distance*.32)*.48;
+      const gait=Math.sin(person.distance*.28)*.38;
+      const bodyBob=Math.abs(Math.sin(person.distance*.28))*.035*person.scale;
+      const forwardLean=Math.cos(person.distance*.28)*.018;
       const forwardX=Math.cos(p.angle),forwardZ=Math.sin(p.angle);
       const rightX=-forwardZ,rightZ=forwardX;
-      this.dummy.position.set(p.x,p.y+(.94*person.scale),p.z);this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+      this.dummy.position.set(p.x,p.y+(1.02*person.scale+bodyBob),p.z);this.dummy.rotation.set(forwardLean,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
       this.pedestrianBodies.setMatrixAt(i,this.dummy.matrix);
-      this.dummy.position.set(p.x,p.y+(1.19*person.scale),p.z);
-      this.dummy.rotation.set(0,heading,Math.PI/2);
-      this.dummy.scale.set(person.scale*.86,person.scale*.72,person.scale*.72);this.dummy.updateMatrix();
+      this.dummy.position.set(p.x+forwardX*.215*person.scale,p.y+(1.02*person.scale+bodyBob),p.z+forwardZ*.215*person.scale);
+      this.dummy.rotation.set(forwardLean,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+      this.pedestrianShirt.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.set(p.x,p.y+(1.27*person.scale+bodyBob),p.z);
+      this.dummy.rotation.set(forwardLean,heading,Math.PI/2);
+      this.dummy.scale.set(person.scale*.96,person.scale*.78,person.scale*.78);this.dummy.updateMatrix();
       this.pedestrianShoulders.setMatrixAt(i,this.dummy.matrix);
-      this.dummy.position.set(p.x,p.y+(1.48*person.scale),p.z);this.dummy.updateMatrix();this.pedestrianHeads.setMatrixAt(i,this.dummy.matrix);
-      this.dummy.position.set(p.x,p.y+(1.61*person.scale),p.z);this.dummy.updateMatrix();this.pedestrianHair.setMatrixAt(i,this.dummy.matrix);
-      this.dummy.position.set(p.x,p.y+(1.39*person.scale),p.z);this.dummy.updateMatrix();this.pedestrianNecks.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.set(p.x,p.y+(.66*person.scale),p.z);
+      this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(person.scale*.90,person.scale*.82,person.scale*.90);this.dummy.updateMatrix();
+      this.pedestrianPelvis.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.set(p.x,p.y+(1.48*person.scale+bodyBob),p.z);this.dummy.updateMatrix();this.pedestrianHeads.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.set(p.x,p.y+(1.61*person.scale+bodyBob),p.z);this.dummy.updateMatrix();this.pedestrianHair.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.position.set(p.x,p.y+(1.39*person.scale+bodyBob),p.z);this.dummy.updateMatrix();this.pedestrianNecks.setMatrixAt(i,this.dummy.matrix);
 
       for(let side=-1;side<=1;side+=2){
         const eyeOffset=side*.065*person.scale;
@@ -199,20 +238,40 @@ export class TrafficSystem {
       for(let side=-1;side<=1;side+=2){
         const limb=(side===-1?0:1),stride=gait*side;
         const lx=rightX*side*.15,lz=rightZ*side*.15;
-        this.dummy.position.set(p.x+lx,p.y+(0.48*person.scale),p.z+lz);
+        const footLift=Math.max(0,stride)*.05*person.scale;
+        this.dummy.position.set(p.x+lx,p.y+(0.48*person.scale+bodyBob*.35),p.z+lz);
         this.dummy.rotation.set(0,heading,stride*-.55);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
         this.pedestrianLegs.setMatrixAt(i*2+limb,this.dummy.matrix);
         this.pedestrianPants.setMatrixAt(i*2+limb,this.dummy.matrix);
+        this.dummy.position.set(
+          p.x+lx+forwardX*stride*.10,
+          p.y+(0.30*person.scale),
+          p.z+lz+forwardZ*stride*.10
+        );
+        this.dummy.rotation.set(0,heading,stride*-.30);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+        this.pedestrianShins.setMatrixAt(i*2+limb,this.dummy.matrix);
+        this.dummy.position.set(p.x+lx,p.y+(0.58*person.scale),p.z+lz);
+        this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+        this.pedestrianKnees.setMatrixAt(i*2+limb,this.dummy.matrix);
 
         const fx=rightX*(0.02*side),fz=rightZ*(0.02*side);
-        this.dummy.position.set(p.x+lx+fx,p.y+(.14*person.scale),p.z+lz+fz);
+        this.dummy.position.set(p.x+lx+fx,p.y+(.14*person.scale+footLift),p.z+lz+fz);
         this.dummy.rotation.set(0,heading,stride*-.55);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
         this.pedestrianShoes.setMatrixAt(i*2+limb,this.dummy.matrix);
+        this.dummy.position.set(p.x+lx+fx,p.y+(.095*person.scale+footLift),p.z+lz+fz);
+        this.dummy.updateMatrix();this.pedestrianSoles.setMatrixAt(i*2+limb,this.dummy.matrix);
+        this.dummy.position.set(p.x+lx+fx+forwardX*.08*person.scale,p.y+(.22*person.scale+footLift),p.z+lz+fz+forwardZ*.08*person.scale);
+        this.dummy.updateMatrix();this.pedestrianLaces.setMatrixAt(i*2+limb,this.dummy.matrix);
 
         const armLX=rightX*side*.28,armLZ=rightZ*side*.28;
         this.dummy.position.set(p.x+armLX,p.y+(1.04*person.scale),p.z+armLZ);
         this.dummy.rotation.set(0,heading,-stride*.75);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
         this.pedestrianArms.setMatrixAt(i*2+limb,this.dummy.matrix);
+        this.dummy.position.set(p.x+armLX,p.y+(1.10*person.scale),p.z+armLZ);
+        this.dummy.updateMatrix();this.pedestrianSleeves.setMatrixAt(i*2+limb,this.dummy.matrix);
+        this.dummy.position.set(p.x+armLX,p.y+(0.78*person.scale),p.z+armLZ);
+        this.dummy.rotation.set(stride*.45,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
+        this.pedestrianForearms.setMatrixAt(i*2+limb,this.dummy.matrix);
         const handForward=stride*.12*side;
         this.dummy.position.set(p.x+armLX+forwardX*handForward,p.y+(.78*person.scale),p.z+armLZ+forwardZ*handForward);
         this.dummy.rotation.set(0,heading,0);this.dummy.scale.set(person.scale,person.scale,person.scale);this.dummy.updateMatrix();
@@ -226,5 +285,9 @@ export class TrafficSystem {
     this.pedestrianHands.instanceMatrix.needsUpdate=this.pedestrianEyes.instanceMatrix.needsUpdate=true;
     this.pedestrianNoses.instanceMatrix.needsUpdate=this.pedestrianNecks.instanceMatrix.needsUpdate=true;
     this.pedestrianShoulders.instanceMatrix.needsUpdate=true;
+    this.pedestrianPelvis.instanceMatrix.needsUpdate=this.pedestrianForearms.instanceMatrix.needsUpdate=true;
+    this.pedestrianShins.instanceMatrix.needsUpdate=this.pedestrianKnees.instanceMatrix.needsUpdate=true;
+    this.pedestrianSleeves.instanceMatrix.needsUpdate=this.pedestrianSoles.instanceMatrix.needsUpdate=true;
+    this.pedestrianLaces.instanceMatrix.needsUpdate=this.pedestrianShirt.instanceMatrix.needsUpdate=true;
   }
 }
